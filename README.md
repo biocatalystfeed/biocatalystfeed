@@ -22,6 +22,7 @@ agents (Claude, Cursor, …), or as an [Apify actor](https://apify.com/biocataly
 | PubMed + **Europe PMC** + bioRxiv/medRxiv | `bcf papers` | papers & preprints, **deduplicated by DOI/PMID** across sources |
 | SEC EDGAR | `bcf sec` | 8-K mentions of PDUFA dates (UNVERIFIED candidates, linked to the filing) |
 | European Medicines Agency (EMA) | `bcf ema` | EU centrally authorised medicines: CHMP opinions, EC authorisations, refusals, withdrawals, suspensions; orphan/PRIME flags; diffs |
+| EMA extensions of indication (EU) | `bcf ema-indications` | **CHMP opinions on new indications** for already authorised EU medicines (published the day after each monthly CHMP meeting) and **withdrawn extension applications** (often with EMA's provisional negative view), with holder, INN, therapeutic area, outcome, date and the EMA page carrying the new indication text or withdrawal Q&A; diffs flag newly published opinions and withdrawals |
 | Federal Register (FDA notices) | `bcf adcom` | FDA advisory committee meetings: committee, meeting date, NDA/BLA numbers and sponsors from the agenda; postponements/cancellations; diffs |
 | openFDA complete response letters (FDA) | `bcf crl` | FDA complete response letters (CRLs) for NDAs/BLAs: company, application, product, deficiency topics (facility, product quality, clinical, safety ...), first-deficiency excerpt, PDF link; diffs flag new letters and Unapproved → Approved |
 | FDA Orange Book (patents + exclusivities) | `bcf orange-book` | patent and exclusivity expiries per NDA/ANDA (NCE, orphan, pediatric, new-indication, 180-day generic ...), soonest first; `loe` = last listed protection per application (**loss-of-exclusivity** date); diffs flag new listings, moved expiries and delistings |
@@ -55,6 +56,7 @@ bcf grants search --pi "Ioannou, George N" --since 2024-01-01 --no-future
 bcf sec pdufa MDGL --since 2023-01-01
 bcf profile Lilly MDGL "Viking Therapeutics" --md profiles.md
 bcf ema search --status Opinion --since 2026-09-01          # latest CHMP opinions (EU)
+bcf ema-indications search --days 60                        # EU new-indication opinions + withdrawn extension applications, last 60 days
 bcf adcom upcoming --area drugs biologics                   # scheduled FDA advisory committee meetings
 bcf crl search --since 2026-01-01 --status Unapproved       # FDA complete response letters, newest first
 bcf orange-book loe --company "Novo Nordisk"                # last listed patent/exclusivity per NDA (LOE dates)
@@ -93,7 +95,7 @@ The old commands (`trialwatch`, `fdawatch`, `grantwatch`, `paperwatch`, `secwatc
 (or point `command` at an installed `biocatalystfeed-mcp`). Listed in the official MCP Registry as
 `io.github.biocatalystfeed/biocatalystfeed`.
 Tools include `search_trials`, `sponsor_pipeline`, `fda_approvals`, `company_profile`, `search_grants`,
-`search_papers`, `sec_pdufa_mentions`, `ema_medicines`, `fda_adcom_meetings`, `fda_complete_response_letters`, `fda_decisions` (FDA decision calendar), `readout_calendar` (trial readout calendar), `trials_at_risk`, `snapshot_*` (incl. `snapshot_fda_decisions`, `snapshot_readouts`) / `*_changes_since`, `list_watches` (which watches exist in the local DB, 0.4.2), `purple_book_products` / `purple_book_exclusivity` / `purple_book_biosimilar_landscape` (FDA Purple Book), `orphan_designations` / `orphan_exclusivity` (FDA orphan designations), `get_paper` / `get_grant` (lookup by ID), and `changes_feed` (RSS / JSON Feed / Markdown / HTML). 51 stdio tools.
+`search_papers`, `sec_pdufa_mentions`, `ema_medicines`, `fda_adcom_meetings`, `fda_complete_response_letters`, `fda_decisions` (FDA decision calendar), `readout_calendar` (trial readout calendar), `trials_at_risk`, `snapshot_*` (incl. `snapshot_fda_decisions`, `snapshot_readouts`) / `*_changes_since`, `list_watches` (which watches exist in the local DB, 0.4.2), `purple_book_products` / `purple_book_exclusivity` / `purple_book_biosimilar_landscape` (FDA Purple Book), `orphan_designations` / `orphan_exclusivity` (FDA orphan designations), `ema_indication_extensions` (EU extensions of indication), `get_paper` / `get_grant` (lookup by ID), and `changes_feed` (RSS / JSON Feed / Markdown / HTML). 54 stdio tools.
 
 **Provenance on every record (0.3.6).** Every record returned by every MCP tool (stdio and hosted), and by `bcf readouts`
 / `bcf fda-decisions` / `bcf trials search`, carries `verified_as_of` (UTC), `source_url` (the official record or API URL),
@@ -119,7 +121,7 @@ their product. Fuller, cited comparison: [`docs/COMPARISON.md`](docs/COMPARISON.
 | | BioCatalystFeed (open source) | DataLookout |
 |---|---|---|
 | Price | Free to self-host (BSL 1.1 from 0.4.0; 0.3.6 and earlier Apache-2.0); free hosted MCP endpoint (200 tool calls/day) | Free tier; Pro $49/month |
-| Sources | ClinicalTrials.gov, openFDA (approvals, labels, CRLs), NIH RePORTER, PubMed, Europe PMC, bioRxiv/medRxiv, SEC EDGAR (PDUFA dates), EMA, Federal Register (FDA AdComs), FDA Orange Book (patents, exclusivities), FDA Purple Book (biologics, biosimilars), FDA orphan designations, Health Canada NOC | ClinicalTrials.gov |
+| Sources | ClinicalTrials.gov, openFDA (approvals, labels, CRLs), NIH RePORTER, PubMed, Europe PMC, bioRxiv/medRxiv, SEC EDGAR (PDUFA dates), EMA (incl. extensions of indication), Federal Register (FDA AdComs), FDA Orange Book (patents, exclusivities), FDA Purple Book (biologics, biosimilars), FDA orphan designations, Health Canada NOC | ClinicalTrials.gov |
 | Change tracking | Diffs between your own runs (trials: status, phase, enrollment, dates, sponsor, title, why stopped, primary endpoints, arms, interventions, site counts, results posting; severity critical/notable/minor; plus FDA, EMA, AdCom, grant, paper and SEC changes) | Daily scan; 13 fields incl. status, enrollment, primary endpoints, interventions, results, site counts, completion dates; changes marked Stopped/Notable/Minor |
 | Delivery | CLI, MCP server for AI agents (local, or hosted read-only subset), RSS/JSON Feed files, webhooks (JSON/Slack/Discord), Apify actor | Morning email digest + dashboard inbox |
 | Watch limits | None when self-hosted | Free: 1 sponsor + 1 disease watchlist + 1 saved search; Pro: 10 of each |

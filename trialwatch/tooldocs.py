@@ -61,7 +61,7 @@ PARAMS: dict[str, str] = {
     "application": "NDA/BLA number, e.g. 'NDA 218705', 'BLA 761308' or '218705'.",
     "topic": "Deficiency topics to keep: facility, product_quality, clinical, clinical_pharmacology, nonclinical, safety, human_factors.",
     "include_text": "If true, include the full OCR letter text (large).",
-    "tool": "Which change store to read: trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, fda-decisions or readouts.",
+    "tool": "Which change store to read: trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, fda-decisions or readouts.",
     "ingredient": "Active ingredient names, OR'd (e.g. 'semaglutide').",
     "trade_name": "Brand / trade names, OR'd (e.g. 'Ozempic').",
     "kind": "Listing kinds to keep: 'patent', 'exclusivity' (default both).",
@@ -151,6 +151,16 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
     "snapshot_orphan_designations": {"company": "Sponsor names, OR'd.", "product": "Generic or trade names, OR'd.",
                                      "condition": "Words in the designated condition or approved indication, OR'd.",
                                      "status": "States: 'designated', 'approved', 'withdrawn' (default all).", "country": "Sponsor countries, OR'd."},
+    "ema_indication_extensions": {"holder": "Marketing authorisation holder names, OR'd (substring, e.g. 'AstraZeneca').",
+                                  "drug": "Medicine names, INNs or active substances, OR'd (e.g. 'obinutuzumab').",
+                                  "keyword": "Word or phrase in names, MeSH therapeutic area or holder (the new indication text is on the EMA page only).",
+                                  "outcome": "Outcomes to keep: 'positive', 'negative' (CHMP opinion) or 'withdrawn' (application withdrawn); default all.",
+                                  "since": f"Opinion or withdrawal date from ({_DATE}).", "until": f"Opinion or withdrawal date to ({_DATE}).",
+                                  "recent_days": "Only the last N days (0-16000) of opinion or withdrawal date.",
+                                  "orphan": "If true, only medicines with an EU orphan designation."},
+    "snapshot_ema_indications": {"holder": "Marketing authorisation holder names, OR'd.", "drug": "Medicine names, INNs or active substances, OR'd.",
+                                 "keyword": "Word or phrase in names, therapeutic area or holder.",
+                                 "outcome": "Outcomes: 'positive', 'negative', 'withdrawn' (default all)."},
     "fda_decisions": {"drug": "Drug name or code (e.g. 'tirzepatide', 'VK2735'); matched against filings, agendas, Drugs@FDA names and CRL text.",
                       "company": "Company name or ticker (alias-resolved; unknown US tickers are looked up in SEC's ticker list).",
                       "condition": "Condition / disease text (e.g. 'obesity'); coarse for approvals (Drugs@FDA has no indication field).",
@@ -167,7 +177,7 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
     "changes_feed": {"since": f"Only changes detected on or after this date ({_DATE})."},
 }
 for _t in ("trial_changes_since", "fda_changes_since", "grant_changes_since", "paper_changes_since", "ema_changes_since",
-           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "fda_decision_changes_since", "readout_changes_since"):
+           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "fda_decision_changes_since", "readout_changes_since"):
     TOOL_PARAMS.setdefault(_t, {})["since"] = f"Only changes detected on or after this date ({_DATE})."
 
 TOOL_PARAMS["snapshot_readouts"] = {k: v for k, v in TOOL_PARAMS["readout_calendar"].items() if k not in ("since", "until")}

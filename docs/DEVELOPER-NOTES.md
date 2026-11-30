@@ -245,3 +245,23 @@ fdawatch profile Lilly --basic                 # old trials + FDA only
 - `biowatch/provenance.py`: `stamp`/`enrich`/`check`/`ticker_match`. The hash excludes `verified_as_of`, `verify_hash`, `source_url`, `retrieved` and `ticker_*`. Snapshots drop `verified_as_of` so watches don't diff on time. `trialwatch.tooldocs.tool` wraps every MCP tool with `enrich`. The worker mirrors this (`stamp`/`enrich`/`tickerMatch`, `TICKER_ALIASES` generated from `fdawatch/aliases.py`; regenerate when aliases change).
 - Site page: `bcf readouts page --upcoming 90 --max 1000 --out ../bcf-site/calendar` and commit. Since 0.4.2 this also writes `calendar.ics`, `company/<TICKER>/` (page + `calendar.ics`), `month/<YYYY-MM>/` and `calendar/sitemap.xml`; merge its URLs into the site root `sitemap.xml`. Stale company/month folders from earlier runs should be deleted first (`rm -rf calendar/company calendar/month`). The page refreshes from the worker's `/calendar.json` (Cache API, 6 h), so the static snapshot is only a fallback. The site repo has no Actions workflow (see `ops/pages-workflow.yml.example`); a scheduled regenerate needs a token with `workflow` scope.
 - Email: deliberately not implemented (no service signed up). See competitor_matrix.md "Remaining" for what a free option needs.
+
+## emavarwatch (2026-11-30 ET, source scout)
+- **Source**: EMA "post-authorisation procedures" JSON export,
+  `https://www.ema.europa.eu/en/documents/report/medicines-output-post_authorisation_json-report_en.json`, linked from
+  EMA's "Download website data in JSON format" page. Same EMA legal notice as `emawatch` (reuse incl. commercial with EMA
+  acknowledged in each copy; re-read 2026-11-30). On 2026-11-30 it was 224 KB / 157 records (142 human), `meta.timestamp`
+  2026-11-30T06:05Z, Last-Modified 05:05 GMT. EMA's edge answered HTTP 429 (Retry-After 10) after four back-to-back
+  export downloads; `Throttled` retries, and the tool makes one request per run.
+- **What a record is**: one EMA page under `/medicines/human/variation/<slug>` (veterinary too). `post_authorisation_procedure_status`
+  is `Opinion` (with `post_authorisation_opinion_status` Positive; no Negative seen yet but handled) or `Application
+  withdrawn` (with `withdrawal_of_application_date`). Pages confirm these are extensions of indication (e.g. Gazyvaro
+  "The CHMP adopted a new indication" for SLE, 2026-11-12; Truqap "applied for an extension of indication", withdrawn
+  2026-09-16 with EMA's provisional negative view). Positive opinions only appear from late 2025 (1 in 2023, 1 in 2024,
+  6 in 2025, 34 human in 2026); withdrawals go back to 2006.
+- **Not in the export**: the new indication text and withdrawal reasons (HTML page only; not scraped, the URL is returned).
+  `bcf ema` (medicines export) does not show these procedures: Truqap's row there was last updated 2026-05-06.
+- **Records**: key `emavar:<url slug>` (unique across all 157; repeat procedures for a medicine get suffixed slugs, e.g. `dupixent` and
+  `dupixent-0` for its two withdrawals, 2025 and 2026). Tracked `outcome`, `opinion_status`, `opinion_date`, `withdrawn_date`, `holder`. Watches
+  cover all dates; two consecutive live runs gave 0 spurious changes.
+- Hosted Cloudflare worker not updated (CLI + local MCP only).
