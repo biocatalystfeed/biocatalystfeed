@@ -19,6 +19,7 @@ TOOLS = {
     "pb": ("purple-book", "snapshot_purple_book", "purple_book_changes_since"),
     "oopd": ("orphan", "snapshot_orphan_designations", "orphan_changes_since"),
     "emavar": ("ema-indications", "snapshot_ema_indications", "ema_indication_changes_since"),
+    "hcsur": ("health-canada-review", "snapshot_health_canada_submissions", "health_canada_submission_changes_since"),
     "fdadec": ("fda-decisions", "snapshot_fda_decisions", "fda_decision_changes_since"),
     "readout": ("readouts", "snapshot_readouts", "readout_changes_since"),
 }

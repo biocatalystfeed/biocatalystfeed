@@ -61,7 +61,7 @@ PARAMS: dict[str, str] = {
     "application": "NDA/BLA number, e.g. 'NDA 218705', 'BLA 761308' or '218705'.",
     "topic": "Deficiency topics to keep: facility, product_quality, clinical, clinical_pharmacology, nonclinical, safety, human_factors.",
     "include_text": "If true, include the full OCR letter text (large).",
-    "tool": "Which change store to read: trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, fda-decisions or readouts.",
+    "tool": "Which change store to read: trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, fda-decisions or readouts.",
     "ingredient": "Active ingredient names, OR'd (e.g. 'semaglutide').",
     "trade_name": "Brand / trade names, OR'd (e.g. 'Ozempic').",
     "kind": "Listing kinds to keep: 'patent', 'exclusivity' (default both).",
@@ -161,6 +161,22 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
     "snapshot_ema_indications": {"holder": "Marketing authorisation holder names, OR'd.", "drug": "Medicine names, INNs or active substances, OR'd.",
                                  "keyword": "Word or phrase in names, therapeutic area or holder.",
                                  "outcome": "Outcomes: 'positive', 'negative', 'withdrawn' (default all)."},
+    "health_canada_submissions": {"company": "Company names, OR'd (substring, e.g. 'BridgeBio').",
+                                  "ingredient": "Medicinal ingredient names, OR'd (substring, e.g. 'acoramidis').",
+                                  "keyword": "Word or phrase in ingredient, company, therapeutic area or outcome text.",
+                                  "stage": "Stages to keep: 'under_review' (accepted, not concluded) and/or 'completed'; default both.",
+                                  "submission": "Submission types: 'NDS' (new drug) and/or 'SNDS' (supplement, e.g. new indication); default both.",
+                                  "outcome": "Completed only: 'approved' (NOC, NOC/c, interim order), 'cancelled' (by sponsor), 'negative' (NON/NOD-withdrawal), 'other'.",
+                                  "new_active_substance": "If true, only new active substances.",
+                                  "priority": "If true, only submissions under Health Canada's Priority Review Policy.",
+                                  "since": f"Concluded date (completed) or accepted month (under review) from ({_DATE}).",
+                                  "until": f"Concluded date or accepted month to ({_DATE}).",
+                                  "recent_days": "Only the last N days (0-16000) of concluded date / accepted month."},
+    "snapshot_health_canada_submissions": {"company": "Company names, OR'd.", "ingredient": "Medicinal ingredient names, OR'd.",
+                                           "keyword": "Word or phrase in ingredient, company, therapeutic area or outcome.",
+                                           "stage": "Stages: 'under_review', 'completed' (default both).",
+                                           "submission": "Submission types: 'NDS', 'SNDS' (default both).",
+                                           "new_active_substance": "If true, only new active substances."},
     "fda_decisions": {"drug": "Drug name or code (e.g. 'tirzepatide', 'VK2735'); matched against filings, agendas, Drugs@FDA names and CRL text.",
                       "company": "Company name or ticker (alias-resolved; unknown US tickers are looked up in SEC's ticker list).",
                       "condition": "Condition / disease text (e.g. 'obesity'); coarse for approvals (Drugs@FDA has no indication field).",
@@ -177,7 +193,7 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
     "changes_feed": {"since": f"Only changes detected on or after this date ({_DATE})."},
 }
 for _t in ("trial_changes_since", "fda_changes_since", "grant_changes_since", "paper_changes_since", "ema_changes_since",
-           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "fda_decision_changes_since", "readout_changes_since"):
+           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "health_canada_submission_changes_since", "fda_decision_changes_since", "readout_changes_since"):
     TOOL_PARAMS.setdefault(_t, {})["since"] = f"Only changes detected on or after this date ({_DATE})."
 
 TOOL_PARAMS["snapshot_readouts"] = {k: v for k, v in TOOL_PARAMS["readout_calendar"].items() if k not in ("since", "until")}

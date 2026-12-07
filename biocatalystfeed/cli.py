@@ -4,8 +4,8 @@ import importlib, os, sys
 from . import __version__, DISCLAIMER
 
 TOOLS = {"trials": "trialwatch.cli", "fda": "fdawatch.cli", "grants": "grantwatch.cli", "papers": "paperwatch.cli",
-         "sec": "secwatch.cli", "ema": "emawatch.cli", "adcom": "adcomwatch.cli", "crl": "crlwatch.cli", "orange-book": "obwatch.cli", "health-canada": "hcwatch.cli", "purple-book": "pbwatch.cli", "orphan": "odwatch.cli", "ema-indications": "emavarwatch.cli", "fda-decisions": "decisionwatch.cli", "readouts": "readoutwatch.cli", "mcp": "trialwatch.mcp_server"}
-ALIASES = {"trialwatch": "trials", "fdawatch": "fda", "grantwatch": "grants", "paperwatch": "papers", "secwatch": "sec", "emawatch": "ema", "adcomwatch": "adcom", "crlwatch": "crl", "obwatch": "orange-book", "ob": "orange-book", "hcwatch": "health-canada", "hc": "health-canada", "hc-noc": "health-canada", "noc": "health-canada", "pbwatch": "purple-book", "pb": "purple-book", "odwatch": "orphan", "oopd": "orphan", "orphan-drugs": "orphan", "emavarwatch": "ema-indications", "ema-variations": "ema-indications", "ema-ext": "ema-indications", "decisions": "fda-decisions", "pdufa": "fda-decisions", "readoutwatch": "readouts",
+         "sec": "secwatch.cli", "ema": "emawatch.cli", "adcom": "adcomwatch.cli", "crl": "crlwatch.cli", "orange-book": "obwatch.cli", "health-canada": "hcwatch.cli", "purple-book": "pbwatch.cli", "orphan": "odwatch.cli", "ema-indications": "emavarwatch.cli", "health-canada-review": "hcsurwatch.cli", "fda-decisions": "decisionwatch.cli", "readouts": "readoutwatch.cli", "mcp": "trialwatch.mcp_server"}
+ALIASES = {"trialwatch": "trials", "fdawatch": "fda", "grantwatch": "grants", "paperwatch": "papers", "secwatch": "sec", "emawatch": "ema", "adcomwatch": "adcom", "crlwatch": "crl", "obwatch": "orange-book", "ob": "orange-book", "hcwatch": "health-canada", "hc": "health-canada", "hc-noc": "health-canada", "noc": "health-canada", "pbwatch": "purple-book", "pb": "purple-book", "odwatch": "orphan", "oopd": "orphan", "orphan-drugs": "orphan", "emavarwatch": "ema-indications", "ema-variations": "ema-indications", "ema-ext": "ema-indications", "hcsurwatch": "health-canada-review", "hc-review": "health-canada-review", "hc-sur": "health-canada-review", "sur": "health-canada-review", "decisions": "fda-decisions", "pdufa": "fda-decisions", "readoutwatch": "readouts",
            "profile": "fda"}
 
 USAGE = f"""BioCatalystFeed {__version__}
@@ -25,6 +25,7 @@ tools:
   purple-book    FDA Purple Book biologics: BLAs, biosimilars, interchangeables, exclusivity  (= pbwatch, pb)
   orphan         FDA orphan drug designations + approvals, orphan exclusivity  (= odwatch, oopd)
   ema-indications  EMA (EU) extensions of indication: CHMP opinions + withdrawn applications  (= emavarwatch, ema-variations)
+  health-canada-review  Health Canada submissions under review + outcomes (accepted, cancelled, NOC)  (= hcsurwatch, hc-review, sur)
   fda-decisions  FDA decision calendar + watch: PDUFA dates (8-K), AdComs, approvals, CRLs
   readouts       Trial readout calendar (primary completion dates) + watch, Trials at Risk, digests, static page
   profile  merged company profile                            (= fdawatch profile)

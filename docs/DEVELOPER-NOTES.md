@@ -265,3 +265,25 @@ fdawatch profile Lilly --basic                 # old trials + FDA only
   `dupixent-0` for its two withdrawals, 2025 and 2026). Tracked `outcome`, `opinion_status`, `opinion_date`, `withdrawn_date`, `holder`. Watches
   cover all dates; two consecutive live runs gave 0 spurious changes.
 - Hosted Cloudflare worker not updated (CLI + local MCP only).
+
+## hcsurwatch (2026-12-07 ET, source scout)
+- **Source**: Health Canada "Drug and Health Product Submissions Under Review (SUR)" lists. The overview page
+  (`canada.ca/en/health-canada/services/drug-health-product-review-approval/submissions-under-review.html`) links a monthly
+  Excel file `/content/dam/hc-sc/documents/services/drug-health-product-review-approval/submissions-under-review/submissions-under-review-YYYY-MM.xlsx`
+  (2026-10 file: 282 KB, 3.6 s from the box on 2026-12-07; sheets "New drug sub's under review", "New drug sub's completed",
+  "Supplemental sub's under review", "Supplemental sub's completed", each with a "(version: YYYY-MM-DD)" line). The client
+  reads the overview page, takes the newest `submissions-under-review-YYYY-MM.xlsx` link, and caches the file 24 h
+  (`~/.cache/biocatalystfeed/hc_sur.xlsx`): two requests per refresh. The four HTML list pages hold the same tables.
+- **Licence**: each list is a dataset on open.canada.ca under the Open Government Licence - Canada (e.g. NDS under review:
+  80106243-6653-4c95-96a0-ee093ea71cbf; NDS completed: 75f76896-b4c1-44af-bfed-edeee0eee3a1; checked 2026-12-07). The
+  generic canada.ca terms bar commercial redistribution "unless otherwise specified"; the OGL dataset records are that
+  specification. Attribution string on every record.
+- **Parsing**: stdlib zip/XML reader (`read_xlsx`), no openpyxl. Columns are matched by header *prefix* (the under-review
+  "Company Name (... accepted into review on or after ...)" header contains "accepted into review", so substring matching
+  picked the wrong column). Class flags are "ü" (Wingdings check) cells; the Access Consortium header also contains "New
+  Active Substance", so `CLASSES` is first-match with Access Consortium first. Dates are Excel serials (under-review months
+  are stored as yyyy-mm-01 and reported as YYYY-MM).
+- **Keys**: completed `hcsur:<submission control number>`; under review (no control number) `hcsur:review:<NDS|SNDS>:<ingredient
+  slug>:<company slug>:<YYYY-MM>` with `:2`, `:3` suffixes for exact duplicates. When a submission concludes it shows up as a
+  new completed key (new_entry with outcome); the under-review key just stops appearing (ItemStore has no removal events).
+- Hosted Cloudflare worker not updated (CLI + local MCP only).
