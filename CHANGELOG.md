@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.7 — 2026-12-09
 - New source: **Health Canada Submissions Under Review (SUR)** (`bcf health-canada-review search|watch|changes` / `hcsurwatch`; aliases `bcf hc-review`, `bcf hc-sur`, `bcf sur`). Reads the monthly Excel version of Health Canada's four SUR lists (linked from the canada.ca overview page; ~0.3 MB, version 2026-10-31: 86 new drug submissions and 71 supplements under review, 824 + 734 completed). New signals next to `bcf health-canada` (NOCs): **filings accepted into review in Canada** with company, ingredient, therapeutic area, month accepted and class flags (new active substance, priority, NOC/c, biosimilar, HTA-aligned, Project Orbis, Access Consortium), e.g. rusfertide (Takeda, NAS) 2026-09, acoramidis (BridgeBio) 2026-05; and **completed submissions with outcome**, including sponsor cancellations (icotrokinra, Janssen, 2026-10-05; avacincaptad pegol, Astellas, 2026-09-23) and NON/NOD-withdrawals. Stdlib .xlsx reader (no new dependency); file cached 24 h. Watches (prefix `hcsur`) report `new_entry`, `outcome_change`, `concluded_change`, `company_change`, `classes_change`. MCP: `health_canada_submissions`, `snapshot_health_canada_submissions`, `health_canada_submission_changes_since`; `changes_feed` / `list_watches` accept `health-canada-review`; 57 stdio tools. Open Government Licence - Canada attribution on every record, CLI output and NOTICE. Not on the hosted endpoint yet.
 
 ## 0.4.6 — 2026-12-02
