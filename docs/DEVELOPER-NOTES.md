@@ -287,3 +287,21 @@ fdawatch profile Lilly --basic                 # old trials + FDA only
   slug>:<company slug>:<YYYY-MM>` with `:2`, `:3` suffixes for exact duplicates. When a submission concludes it shows up as a
   new completed key (new_entry with outcome); the under-review key just stops appearing (ItemStore has no removal events).
 - Hosted Cloudflare worker not updated (CLI + local MCP only).
+
+## remswatch (2026-12-14 ET, source scout)
+- **Source**: FDA REMS@FDA data page (`accessdata.fda.gov/scripts/cder/rems/index.cfm?event=RemsData.page`) lists CSV downloads;
+  the client reads `csvAllRems` (REMS list, 344 rows; 16 KB), `csvReleasedReportRems` (released REMS, 15 KB), `csvRemsProduct`
+  (products with application numbers, 198 KB) and `csvModification` (every version with element flags and goals, 595 KB):
+  4 requests, ~3 s total from the box on 2026-12-14, each cached 24 h (`~/.cache/biocatalystfeed/fda_rems_<name>.csv`).
+  Plain GET, descriptive User-Agent, no cookies. accessdata.fda.gov robots.txt does not disallow `/scripts/cder/rems/`.
+  (The www.fda.gov HTML pages show a JS bot challenge to scripts; nothing here touches them.)
+- **Licence**: FDA website policies: "Unless otherwise noted, the contents of the FDA website (www.fda.gov) ... are not
+  copyrighted. They are in the public domain and may be republished ... without the need to obtain permission from FDA."
+  Nothing on the REMS@FDA page says otherwise.
+- **Quirks**: files start with blank lines and have trailing blank rows (dropped); some headers have trailing spaces
+  (`REMS Shared System `); application numbers carry a leading backtick (stripped). FDA's page says the active/inactive flag
+  in the historical file is inaccurate, so `state` = `released` (in the released list) > `inactive` (FDA flag) > `active`.
+  Element flags are read from the version marked current (fallback: latest). No sponsor field exists.
+- **Keys**: `rems:<REMSID>`; tracked fields: state, released_date, latest_version_date, version_count, elements,
+  shared_system, product_count, withdrawn_products, name. Two consecutive live runs gave 0 spurious changes.
+- Hosted Cloudflare worker not updated (CLI + local MCP only).

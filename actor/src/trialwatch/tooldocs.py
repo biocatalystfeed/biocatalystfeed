@@ -61,7 +61,7 @@ PARAMS: dict[str, str] = {
     "application": "NDA/BLA number, e.g. 'NDA 218705', 'BLA 761308' or '218705'.",
     "topic": "Deficiency topics to keep: facility, product_quality, clinical, clinical_pharmacology, nonclinical, safety, human_factors.",
     "include_text": "If true, include the full OCR letter text (large).",
-    "tool": "Which change store to read: trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, fda-decisions or readouts.",
+    "tool": "Which change store to read: trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, fda-decisions or readouts.",
     "ingredient": "Active ingredient names, OR'd (e.g. 'semaglutide').",
     "trade_name": "Brand / trade names, OR'd (e.g. 'Ozempic').",
     "kind": "Listing kinds to keep: 'patent', 'exclusivity' (default both).",
@@ -161,6 +161,18 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
     "snapshot_ema_indications": {"holder": "Marketing authorisation holder names, OR'd.", "drug": "Medicine names, INNs or active substances, OR'd.",
                                  "keyword": "Word or phrase in names, therapeutic area or holder.",
                                  "outcome": "Outcomes: 'positive', 'negative', 'withdrawn' (default all)."},
+    "rems_programs": {"product": "REMS, trade or active-ingredient names, OR'd (e.g. 'mavacamten').",
+                      "application": "NDA / BLA / ANDA numbers, OR'd (e.g. '214998').",
+                      "keyword": "Word or phrase in product, application number or REMS goals.",
+                      "state": "States to keep: 'active', 'inactive', 'released' (FDA removed the REMS).",
+                      "element": "Elements in the current version, all required: etasu, patient_enrollment, prescriber_training, prescriber_certification, dispenser_certification, implementation_system, medication_guide, communication_plan.",
+                      "shared_system": "If true, only shared-system REMS; if false, only single-product REMS.",
+                      "date_by": "Date that since/until/recent_days filter and sort on: any (latest event, default), approved, modified (latest version), released.",
+                      "since": f"Date from ({_DATE}).", "until": f"Date to ({_DATE}).",
+                      "recent_days": "Only the last N days (0-16000)."},
+    "snapshot_rems": {"product": "REMS, trade or active-ingredient names, OR'd.", "application": "NDA / BLA / ANDA numbers, OR'd.",
+                      "keyword": "Word or phrase in product, application number or REMS goals.",
+                      "state": "States: 'active', 'inactive', 'released'.", "element": "Elements in the current version, all required (e.g. etasu)."},
     "health_canada_submissions": {"company": "Company names, OR'd (substring, e.g. 'BridgeBio').",
                                   "ingredient": "Medicinal ingredient names, OR'd (substring, e.g. 'acoramidis').",
                                   "keyword": "Word or phrase in ingredient, company, therapeutic area or outcome text.",
@@ -193,7 +205,7 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
     "changes_feed": {"since": f"Only changes detected on or after this date ({_DATE})."},
 }
 for _t in ("trial_changes_since", "fda_changes_since", "grant_changes_since", "paper_changes_since", "ema_changes_since",
-           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "health_canada_submission_changes_since", "fda_decision_changes_since", "readout_changes_since"):
+           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "health_canada_submission_changes_since", "rems_changes_since", "fda_decision_changes_since", "readout_changes_since"):
     TOOL_PARAMS.setdefault(_t, {})["since"] = f"Only changes detected on or after this date ({_DATE})."
 
 TOOL_PARAMS["snapshot_readouts"] = {k: v for k, v in TOOL_PARAMS["readout_calendar"].items() if k not in ("since", "until")}

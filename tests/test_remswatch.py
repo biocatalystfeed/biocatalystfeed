@@ -1,0 +1,112 @@
+"""remswatch: FDA REMS (offline; tiny CSVs shaped like the REMS@FDA downloads)."""
+import pytest
+from remswatch import core as c
+
+ALL = ('\n\nREMSID,Drug Name,REMS Shared System ,Website,Inactive_Flag\n'
+       '"413","Camzyos","No","https://www.camzyosrems.com","Active"\n'
+       '"21","Gattex","No","","Active"\n'
+       '"403","Blenrep (Withdrawn)","No","","Inactive"\n'
+       '"457","Livsayis","No","",""\n\n')
+REL = ('REMSID,REMS_Name,Application_Number,REMS Shared System,Date REMS approved,Date REMS released\n'
+       '"21","Gattex","203441;","No","12/21/2012","08/20/2026"\n')
+PROD = ('REMSID,REMS_Name,REMS_Product_ID,Established_Name,Trade_Name,Dosage_Form,Application_Type,Application_Number,Added_Date,Approval_Date,Withdrawal_Date,Label_Link,Drugs at FDA Link\n'
+        '"413","Camzyos","1","mavacamten","Camzyos","capsule","NDA","`214998","04/28/2022","04/28/2022","","",""\n'
+        '"21","Gattex","2","teduglutide","Gattex","kit","NDA","`203441","12/21/2012","12/21/2012","","",""\n'
+        '"403","Blenrep","3","belantamab mafodotin","Blenrep","injection","BLA","`761158","10/23/2020","10/23/2020","11/22/2022","",""\n'
+        '"457","Livsayis","4","ravulizumab-xxxx","Livsayis","injection","NDA","`221251","11/18/2026","11/18/2026","","",""\n')
+FLAGS = '"1","0","1","1","1","1","1","0","0"'
+
+
+def vrow(i, name, vid, d, rel="0", cur="1", etasu="1", enroll="1", goals="Mitigate <b>heart failure</b>."):
+    return (f'"{i}","{name}","{vid}","{d}","{rel}","0","0","0","{etasu}","1","1","1","{enroll}","1","0","{cur}","{goals}"\n')
+
+
+VER = ('"REMSID","REMS_Name","VersionID","Version_Date","Released_Flag","Moved_to_Shared_System_Flag","Medication_Guide_Flag",'
+       '"Communication_Plan_Flag","Elements_to_Assure_Safe_Use_Flag","Implementation_System_Flag","Prescriber_Certification_Flag",'
+       '"Dispenser_Certification_Flag","Patient_Enrollment_Flag","Prescriber_Training_Flag","Revision_Flag","Current_Approved_Flag","REMS_Goals"\n'
+       + vrow("413", "Camzyos", "1565", "04/17/2025", cur="0", enroll="0") + vrow("413", "Camzyos", "1696", "09/30/2026")
+       + vrow("21", "Gattex", "10", "12/21/2012", cur="0") + vrow("21", "Gattex", "11", "08/20/2026", rel="1", cur="0")
+       + vrow("403", "Blenrep", "20", "10/23/2020") + vrow("457", "Livsayis", "1702", "11/18/2026", enroll="0"))
+TABLES = {"all": c.parse_csv(ALL.encode(), "all"), "released": c.parse_csv(REL.encode(), "released"),
+          "products": c.parse_csv(PROD.encode(), "products"), "versions": c.parse_csv(VER.encode(), "versions")}
+
+
+class Fake:
+    def __init__(self, t=TABLES): self.t = t
+    def tables(self): return self.t
+
+
+def test_parse_and_records():
+    assert [r["REMSID"] for r in TABLES["all"]] == ["413", "21", "403", "457"]  # blank lines dropped, header trimmed
+    assert "REMS Shared System" in TABLES["all"][0]
+    n = {r["name"]: r for r in c.records(TABLES)}
+    cz = n["Camzyos"]
+    assert cz["key"] == "rems:413" and cz["state"] == "active" and cz["approved_date"] == "2022-04-28"
+    assert cz["latest_version_date"] == "2026-09-30" and cz["version_count"] == 2 and cz["date"] == "2026-09-30"
+    assert cz["applications"] == ["NDA 214998"] and "patient_enrollment" in cz["elements"] and cz["goals"] == "Mitigate heart failure ."
+    assert n["Gattex"]["state"] == "released" and n["Gattex"]["released_date"] == "2026-08-20" and n["Gattex"]["date"] == "2026-08-20"
+    assert "released" in n["Gattex"]["title"]
+    assert n["Blenrep (Withdrawn)"]["state"] == "inactive" and n["Blenrep (Withdrawn)"]["withdrawn_products"] == 1
+    assert n["Livsayis"]["approved_date"] == "2026-11-18" and n["Livsayis"]["url"].endswith("REMS=457")
+    assert "public domain" in cz["source"]
+    assert c.iso("09/30/2026") == "2026-09-30" and c.iso("") is None and c.iso("x") is None
+
+
+def test_filters_and_order():
+    f = Fake()
+    names = lambda **kw: [r["name"] for r in c.search(f, today_="2026-12-14", **kw)]
+    assert names()[:3] == ["Livsayis", "Camzyos", "Gattex"]  # newest event first
+    assert names(state="released") == ["Gattex"] and names(state=["inactive"]) == ["Blenrep (Withdrawn)"]
+    assert names(product="mavacamten") == ["Camzyos"] and names(application="761158") == ["Blenrep (Withdrawn)"]
+    assert names(element="patient_enrollment") == ["Camzyos", "Gattex", "Blenrep (Withdrawn)"] and names(keyword="heart failure")
+    assert names(date_by="released", since="2026-08-01") == ["Gattex"]
+    assert names(date_by="modified", since="2026-08-01") == ["Livsayis", "Camzyos", "Gattex"]
+    assert names(recent_days=30) == ["Livsayis"] and names(shared_system=True) == []
+    assert "Camzyos" not in names(exclude=["camzyos"]) and len(c.search(f, max_records=1)) == 1
+    with pytest.raises(ValueError): c.search(f, state="withdrawn")
+    with pytest.raises(ValueError): c.search(f, element="nope")
+    with pytest.raises(ValueError): c.search(f, date_by="never")
+
+
+def test_watch_new_modified_released(tmp_path):
+    st = c.store(str(tmp_path / "s.db"))
+    assert c.run_watch(Fake(), st, "r")["baseline"]
+    t2 = dict(TABLES)
+    t2["all"] = TABLES["all"] + c.parse_csv(b'REMSID,Drug Name\n"458","Newdrug"\n', "all") + []
+    t2["versions"] = TABLES["versions"] + c.parse_csv(VER.splitlines()[0].encode() + b"\n" + vrow("413", "Camzyos", "1800", "12/01/2026").encode(), "versions")
+    t2["released"] = TABLES["released"] + c.parse_csv(b'REMSID,Date REMS released\n"413","12/10/2026"\n', "released")
+    info = c.run_watch(Fake(t2), st, "r")
+    got = {(x["key"], x["kind"]) for x in info["changes_detail"]}
+    assert ("rems:458", "new_rems") in got
+    assert ("rems:413", "state_change") in got and ("rems:413", "released_date_change") in got
+    assert ("rems:413", "latest_version_date_change") in got and ("rems:413", "version_count_change") in got
+    assert c.run_watch(Fake(t2), st, "r")["changes"] == 0
+
+
+def test_header_validation_and_client_cache(tmp_path):
+    with pytest.raises(RuntimeError): c.parse_csv(b"<html>blocked</html>", "all")
+    calls = {"all": ALL, "released": REL, "products": PROD, "versions": VER}
+    got = []
+    class C(c.RemsClient):
+        def _get(self, url):
+            got.append(url)
+            return calls[next(k for k, v in c.FILES.items() if url.endswith(v + ".page"))].encode()
+    assert len(C(cache_dir=str(tmp_path)).tables()["all"]) == 4 and len(got) == 4
+    assert len(C(cache_dir=str(tmp_path)).tables()["versions"]) == 6 and len(got) == 4  # cached for 24 h
+    class Bad(c.RemsClient):
+        def _get(self, url): return b"<html>challenge</html>"
+    with pytest.raises(RuntimeError): Bad(cache_dir=str(tmp_path / "b")).tables()
+
+
+def test_umbrella_cli_and_mcp():
+    from biocatalystfeed import cli
+    assert cli.TOOLS["rems"] == "remswatch.cli" and cli.ALIASES["remswatch"] == "rems" and "rems" in cli.USAGE
+    from biowatch.watches import TOOLS
+    assert TOOLS["rems"] == ("rems", "snapshot_rems", "rems_changes_since")
+    pytest.importorskip("mcp")
+    import asyncio
+    from trialwatch import mcp_server as m
+    d = {t.name: t.description for t in asyncio.run(m.mcp.list_tools())}
+    for n in ("rems_programs", "snapshot_rems", "rems_changes_since"):
+        assert n in d
+    assert "baseline" in d["snapshot_rems"] and "Returns a list" in d["rems_changes_since"] and "public domain" in d["rems_programs"]
