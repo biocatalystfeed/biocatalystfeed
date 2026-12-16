@@ -4,8 +4,8 @@ import importlib, os, sys
 from . import __version__, DISCLAIMER
 
 TOOLS = {"trials": "trialwatch.cli", "fda": "fdawatch.cli", "grants": "grantwatch.cli", "papers": "paperwatch.cli",
-         "sec": "secwatch.cli", "ema": "emawatch.cli", "adcom": "adcomwatch.cli", "crl": "crlwatch.cli", "orange-book": "obwatch.cli", "health-canada": "hcwatch.cli", "purple-book": "pbwatch.cli", "orphan": "odwatch.cli", "ema-indications": "emavarwatch.cli", "health-canada-review": "hcsurwatch.cli", "rems": "remswatch.cli", "recalls": "recallwatch.cli", "fda-decisions": "decisionwatch.cli", "readouts": "readoutwatch.cli", "mcp": "trialwatch.mcp_server"}
-ALIASES = {"trialwatch": "trials", "fdawatch": "fda", "grantwatch": "grants", "paperwatch": "papers", "secwatch": "sec", "emawatch": "ema", "adcomwatch": "adcom", "crlwatch": "crl", "obwatch": "orange-book", "ob": "orange-book", "hcwatch": "health-canada", "hc": "health-canada", "hc-noc": "health-canada", "noc": "health-canada", "pbwatch": "purple-book", "pb": "purple-book", "odwatch": "orphan", "oopd": "orphan", "orphan-drugs": "orphan", "emavarwatch": "ema-indications", "ema-variations": "ema-indications", "ema-ext": "ema-indications", "hcsurwatch": "health-canada-review", "hc-review": "health-canada-review", "hc-sur": "health-canada-review", "sur": "health-canada-review", "remswatch": "rems", "rems-fda": "rems", "recallwatch": "recalls", "recall": "recalls", "fda-recalls": "recalls", "decisions": "fda-decisions", "pdufa": "fda-decisions", "readoutwatch": "readouts",
+         "sec": "secwatch.cli", "ema": "emawatch.cli", "adcom": "adcomwatch.cli", "crl": "crlwatch.cli", "orange-book": "obwatch.cli", "health-canada": "hcwatch.cli", "purple-book": "pbwatch.cli", "orphan": "odwatch.cli", "ema-indications": "emavarwatch.cli", "health-canada-review": "hcsurwatch.cli", "rems": "remswatch.cli", "recalls": "recallwatch.cli", "runway": "runwaywatch.cli", "fda-decisions": "decisionwatch.cli", "readouts": "readoutwatch.cli", "mcp": "trialwatch.mcp_server"}
+ALIASES = {"trialwatch": "trials", "fdawatch": "fda", "grantwatch": "grants", "paperwatch": "papers", "secwatch": "sec", "emawatch": "ema", "adcomwatch": "adcom", "crlwatch": "crl", "obwatch": "orange-book", "ob": "orange-book", "hcwatch": "health-canada", "hc": "health-canada", "hc-noc": "health-canada", "noc": "health-canada", "pbwatch": "purple-book", "pb": "purple-book", "odwatch": "orphan", "oopd": "orphan", "orphan-drugs": "orphan", "emavarwatch": "ema-indications", "ema-variations": "ema-indications", "ema-ext": "ema-indications", "hcsurwatch": "health-canada-review", "hc-review": "health-canada-review", "hc-sur": "health-canada-review", "sur": "health-canada-review", "remswatch": "rems", "rems-fda": "rems", "recallwatch": "recalls", "recall": "recalls", "fda-recalls": "recalls", "runwaywatch": "runway", "cash-runway": "runway", "decisions": "fda-decisions", "pdufa": "fda-decisions", "readoutwatch": "readouts",
            "profile": "fda"}
 
 USAGE = f"""BioCatalystFeed {__version__}
@@ -28,6 +28,7 @@ tools:
   health-canada-review  Health Canada submissions under review + outcomes (accepted, cancelled, NOC)  (= hcsurwatch, hc-review, sur)
   rems           FDA REMS (risk programs): new REMS, modifications, releases (= remswatch)
   recalls        FDA drug recalls (openFDA enforcement): Class I/II/III, firm, reason, status (= recallwatch)
+  runway         company cash runway ESTIMATE from SEC XBRL: cash, quarterly burn, months (= runwaywatch)
   fda-decisions  FDA decision calendar + watch: PDUFA dates (8-K), AdComs, approvals, CRLs
   readouts       Trial readout calendar (primary completion dates) + watch, Trials at Risk, digests, static page
   profile  merged company profile                            (= fdawatch profile)

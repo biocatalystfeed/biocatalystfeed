@@ -319,3 +319,22 @@ fdawatch profile Lilly --basic                 # old trials + FDA only
 - **Tracked**: classification, status, recall_number, termination_date, classified_date. Two consecutive live runs of a
   365-day watch (861 records) gave 0 spurious changes.
 - Hosted Cloudflare worker not updated (CLI + local MCP only).
+
+## runwaywatch (2026-12-16 ET, approved by Alexander: next free source after recalls)
+- Source: SEC EDGAR XBRL companyconcept API, one request per us-gaap tag per company
+  (https://data.sec.gov/api/xbrl/companyconcept/CIK##########/us-gaap/<Tag>.json; 404 = tag not reported). Uses the secwatch
+  SECClient (declared User-Agent with contact@biocat.ai, 0.2 s spacing; SEC_USER_AGENT overrides). Tickers/names resolve via
+  www.sec.gov/files/company_tickers.json. ~10 small requests per company; companyfacts (one big file, often several MB)
+  was avoided on purpose so the code can also run in a CPU-limited hosted worker later.
+- Tags: cash = CashAndCashEquivalentsAtCarryingValue, else the cash + restricted cash total, else Cash (newest balance-sheet
+  date wins, preference order on ties); short-term investments = ShortTermInvestments / MarketableSecuritiesCurrent /
+  AvailableForSaleSecuritiesDebtSecuritiesCurrent / HeldToMaturitySecuritiesCurrent / OtherShortTermInvestments, only when
+  reported for the same date as cash; operating cash flow = NetCashProvidedByUsedInOperatingActivities (or the continuing
+  operations variant).
+- Facts are de-duplicated per (start, end) keeping the latest filing (amendments, later comparatives). Only 10-Q / 10-K /
+  20-F / 40-F (and /A, -T) facts are used. Quarters: direct 80-100 day facts, else differences of year-to-date facts that
+  share a start date and end 80-100 days apart (derived=True). Only consecutive quarters are averaged (stops at a gap).
+- Runway months = (cash + STI) / (average quarterly burn / 3); also a last-quarter-only figure. No runway when average
+  operating cash flow is positive. Everything carries LABEL / CAVEAT: estimate from reported filings, ignores financing,
+  debt, milestones, spending changes; not a forecast; not investment advice. No approval odds, no ratings.
+- Not on the hosted endpoint (yet). Licensing-deal terms from 8-Ks are queued next, not built.

@@ -22,6 +22,7 @@ TOOLS = {
     "hcsur": ("health-canada-review", "snapshot_health_canada_submissions", "health_canada_submission_changes_since"),
     "rems": ("rems", "snapshot_rems", "rems_changes_since"),
     "recall": ("recalls", "snapshot_recalls", "recall_changes_since"),
+    "runway": ("runway", "snapshot_cash_runway", "cash_runway_changes_since"),
     "fdadec": ("fda-decisions", "snapshot_fda_decisions", "fda_decision_changes_since"),
     "readout": ("readouts", "snapshot_readouts", "readout_changes_since"),
 }
