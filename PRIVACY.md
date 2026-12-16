@@ -38,7 +38,7 @@ as static files. Apart from the optional weekly email digest described below, th
   changes.
 - **Unsubscribe.** Every digest has a one-click unsubscribe link. After you unsubscribe we stop sending the digest.
 - **Deletion.** Email contact@biocat.ai to have your address and its stored status deleted.
-- The digest is optional and is not offered until its signup form is shown on biocat.ai.
+- The digest is optional. You can sign up with the weekly digest form on biocat.ai.
 
 ## MCP tools and the site
 The MCP tools (hosted and self-hosted) and the biocat.ai website collect nothing else from you. The hosted endpoint
