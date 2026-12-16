@@ -1,4 +1,4 @@
-"""BioCatalystFeed MCP server (stdio): trials, FDA, grants, papers, SEC, EMA, FDA AdCom, FDA CRL, FDA Orange Book, Health Canada NOC and submissions under review, FDA REMS, FDA drug recalls, SEC cash runway estimates, FDA Purple Book, FDA decision calendar, trial readout calendar and Trials at Risk tools. Works with mcp SDK 1.x (FastMCP) and 2.x (MCPServer)."""
+"""BioCatalystFeed MCP server (stdio): trials, FDA, grants, papers, SEC, EMA, FDA AdCom, FDA CRL, FDA Orange Book, Health Canada NOC and submissions under review, FDA REMS, FDA drug recalls, SEC cash runway estimates, SEC 8-K licensing deal terms, FDA Purple Book, FDA decision calendar, trial readout calendar and Trials at Risk tools. Works with mcp SDK 1.x (FastMCP) and 2.x (MCPServer)."""
 from __future__ import annotations
 import os
 try:
@@ -15,7 +15,7 @@ INSTRUCTIONS = (
     "BioCatalystFeed: read-only public biotech data (ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, Federal Register "
     "AdComs, EMA (incl. extensions of indication), Health Canada (approvals and submissions under review), NIH RePORTER, PubMed/Europe PMC/preprints, SEC EDGAR). Not investment, legal or medical advice; "
     "always cite the record's source_url. How to choose a tool: "
-    "(1) one-off lookups use search_* / get_trial / get_paper / get_grant / fda_* / ema_medicines / ema_indication_extensions / orange_book_* / health_canada_notices / health_canada_submissions / rems_programs / fda_drug_recalls / cash_runway / purple_book_* / orphan_* / sec_pdufa_mentions "
+    "(1) one-off lookups use search_* / get_trial / get_paper / get_grant / fda_* / ema_medicines / ema_indication_extensions / orange_book_* / health_canada_notices / health_canada_submissions / rems_programs / fda_drug_recalls / cash_runway / licensing_deal_terms / purple_book_* / orphan_* / sec_pdufa_mentions "
     "(network, change nothing); "
     "(2) 'what is coming up' uses fda_decisions (PDUFA dates, AdComs, approvals, CRLs) and readout_calendar (trial "
     "primary completions); trials_at_risk flags stopped, overdue and slipping trials; company_profile merges everything "
@@ -741,6 +741,41 @@ def cash_runway_changes_since(since: str, watch: str | None = None) -> list[dict
     from runwaywatch.core import store
     return store(_db).changes(watch=watch, since=since)
 
+@_tool("read")
+def licensing_deal_terms(company: str | None = None, partner: str | None = None, keyword: str | None = None,
+                         days: int = 90, since: str | None = None, until: str | None = None,
+                         with_terms_only: bool = False, max_records: int = 25, max_docs: int = 40) -> list[dict]:
+    """Licensing and collaboration DEAL TERMS disclosed in SEC EDGAR 8-K filings (Item 1.01, Entry into a Material
+    Definitive Agreement) by biotech and pharma issuers (SIC 2833, 2834, 2835, 2836, 8731), newest filing first.
+    Per deal: issuer, ticker, CIK, filing date, agreement type, counterparty (partner), and snippets of the filing
+    sentences that state upfront payments (cash or equity), milestone payments (development, regulatory,
+    commercial/sales), royalty terms and profit/cost sharing, where the filing states them, plus a link to the filing.
+    UNVERIFIED: terms are extracted by regular expressions from the Item 1.01 text and may be incomplete, misread or
+    mix several agreements in one filing; read the linked filing. Financial terms only: no medical, efficacy or
+    comparative claims and no approval odds. Not investment advice. Data: U.S. SEC EDGAR (public U.S. government data)."""
+    from dealwatch.core import DealClient, search
+    return search(DealClient(), company=company, partner=partner, keyword=keyword, recent_days=days, since=since,
+                  until=until, with_terms_only=with_terms_only, max_records=_clamp(max_records, 100),
+                  max_docs=_clamp(max_docs, 80))
+
+
+@_tool("snapshot")
+def snapshot_licensing_deals(name: str, company: str | None = None, partner: str | None = None,
+                             keyword: str | None = None, days: int = 90) -> dict:
+    """Snapshot licensing / collaboration deals from biotech and pharma 8-Ks (Item 1.01) into the local DB; returns new
+    deals (new_deal) and changes to extracted partner, upfront, milestone or royalty terms since the previous snapshot.
+    UNVERIFIED regex extraction; read the linked filing. Not investment advice. Network call + local write: stores a new run under `name` in the local DB (BIOCATALYSTFEED_DB) and returns {run_id, baseline, records, changes, changes_detail}; the first call for a name is a baseline with no changes. Use licensing_deal_terms for one-off lookups (no write) and licensing_deal_changes_since to re-read stored changes later."""
+    from dealwatch.core import DealClient, run_watch, store
+    return run_watch(DealClient(), store(_db), name, company=company, partner=partner, keyword=keyword, recent_days=days)
+
+
+@_tool("local")
+def licensing_deal_changes_since(since: str, watch: str | None = None) -> list[dict]:
+    """Detected licensing-deal changes (new_deal, partner_change, upfront_change, milestones_change, royalties_change) since an ISO date. Reads the local snapshot DB only (no network call); changes exist only after snapshot_licensing_deals has run at least twice for a watch. Returns a list of change records {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no changes were stored since that date. Create or refresh the watch with snapshot_licensing_deals."""
+    from dealwatch.core import store
+    return store(_db).changes(watch=watch, since=since)
+
+
 
 @_tool("read")
 def health_canada_submissions(company: list[str] | None = None, ingredient: list[str] | None = None, keyword: str | None = None,
@@ -911,7 +946,7 @@ def list_watches(tool: str | None = None) -> list[dict]:
     number of runs, first/last run time, records in the last run, changes stored, the saved query, and which snapshot_* and
     *_changes_since tool to use for it. Call this before creating a watch (to reuse an existing name) or before reading
     changes (to find watch names). Reads the local DB only (no network call); an empty list means nothing has been watched yet.
-    tool: optional filter, one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, recalls, runway, fda-decisions, readouts."""
+    tool: optional filter, one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, recalls, runway, deals, fda-decisions, readouts."""
     from biowatch.watches import list_watches as _lw, TOOLS
     if tool is not None and tool not in {v[0] for v in TOOLS.values()}:
         raise ValueError("tool must be one of " + ", ".join(v[0] for v in TOOLS.values()))
@@ -923,8 +958,8 @@ def changes_feed(tool: str = "papers", since: str | None = None, watch: str | No
     """Digest of detected changes as a document: format 'json' = JSON Feed 1.1, 'rss' = RSS 2.0, 'markdown' = rendered
     Markdown digest, 'html' = rendered standalone HTML digest (email-ready; nothing is sent).
     tool: trials | fda | grants | papers | sec | ema | adcom | crl | orange-book | health-canada | purple-book | orphan | ema-indications | health-canada-review | rems | recalls | runway | fda-decisions | readouts. Reads the local snapshot DB only (no network call)."""
-    if tool not in ("trials", "fda", "grants", "papers", "sec", "ema", "adcom", "crl", "orange-book", "health-canada", "purple-book", "orphan", "ema-indications", "health-canada-review", "rems", "recalls", "runway", "fda-decisions", "readouts"):
-        raise ValueError("tool must be one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, recalls, runway, fda-decisions, readouts")
+    if tool not in ("trials", "fda", "grants", "papers", "sec", "ema", "adcom", "crl", "orange-book", "health-canada", "purple-book", "orphan", "ema-indications", "health-canada-review", "rems", "recalls", "runway", "deals", "fda-decisions", "readouts"):
+        raise ValueError("tool must be one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, recalls, runway, deals, fda-decisions, readouts")
     if format not in ("json", "rss", "markdown", "html"): raise ValueError("format must be 'json', 'rss', 'markdown' or 'html'")
     from biowatch import digest
     import json as _json
@@ -932,7 +967,7 @@ def changes_feed(tool: str = "papers", since: str | None = None, watch: str | No
     elif tool == "fda":
         from fdawatch.store import FDAStore; ch = FDAStore(_db).changes(watch=watch, since=since)
     else:
-        mod = {"grants": "grantwatch", "papers": "paperwatch", "sec": "secwatch", "ema": "emawatch", "adcom": "adcomwatch", "crl": "crlwatch", "orange-book": "obwatch", "health-canada": "hcwatch", "purple-book": "pbwatch", "orphan": "odwatch", "ema-indications": "emavarwatch", "health-canada-review": "hcsurwatch", "rems": "remswatch", "recalls": "recallwatch", "runway": "runwaywatch", "fda-decisions": "decisionwatch", "readouts": "readoutwatch"}[tool]
+        mod = {"grants": "grantwatch", "papers": "paperwatch", "sec": "secwatch", "ema": "emawatch", "adcom": "adcomwatch", "crl": "crlwatch", "orange-book": "obwatch", "health-canada": "hcwatch", "purple-book": "pbwatch", "orphan": "odwatch", "ema-indications": "emavarwatch", "health-canada-review": "hcsurwatch", "rems": "remswatch", "recalls": "recallwatch", "runway": "runwaywatch", "deals": "dealwatch", "deals": "dealwatch", "deals": "dealwatch", "deals": "dealwatch", "deals": "dealwatch", "deals": "dealwatch", "fda-decisions": "decisionwatch", "readouts": "readoutwatch"}[tool]
         ch = __import__(f"{mod}.core", fromlist=["store"]).store(_db).changes(watch=watch, since=since)
     title = f"BioCatalystFeed {tool}: {watch or 'all watches'}"
     if format == "markdown": return digest.markdown(title, ch)

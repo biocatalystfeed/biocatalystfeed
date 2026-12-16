@@ -23,6 +23,7 @@ TOOLS = {
     "rems": ("rems", "snapshot_rems", "rems_changes_since"),
     "recall": ("recalls", "snapshot_recalls", "recall_changes_since"),
     "runway": ("runway", "snapshot_cash_runway", "cash_runway_changes_since"),
+    "deal": ("deals", "snapshot_licensing_deals", "licensing_deal_changes_since"),
     "fdadec": ("fda-decisions", "snapshot_fda_decisions", "fda_decision_changes_since"),
     "readout": ("readouts", "snapshot_readouts", "readout_changes_since"),
 }

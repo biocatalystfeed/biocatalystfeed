@@ -59,7 +59,8 @@ Data sources and attributions
   domain / CC0 (https://open.fda.gov/license/). openFDA results are unvalidated; do not rely on them for medical decisions.
 - SEC EDGAR, U.S. Securities and Exchange Commission. Public filing data accessed under the SEC fair-access policy,
   including XBRL financial data from the data.sec.gov companyconcept API (cash runway estimates are our own arithmetic
-  on reported figures, not SEC data and not investment advice).
+  on reported figures, not SEC data and not investment advice). Licensing deal terms (dealwatch) are our own
+  regex extraction from 8-K Item 1.01 text, labelled UNVERIFIED; read the linked filing.
 
 Disclaimer
 ----------

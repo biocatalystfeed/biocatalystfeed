@@ -337,4 +337,22 @@ fdawatch profile Lilly --basic                 # old trials + FDA only
 - Runway months = (cash + STI) / (average quarterly burn / 3); also a last-quarter-only figure. No runway when average
   operating cash flow is positive. Everything carries LABEL / CAVEAT: estimate from reported filings, ignores financing,
   debt, milestones, spending changes; not a forecast; not investment advice. No approval odds, no ratings.
-- Not on the hosted endpoint (yet). Licensing-deal terms from 8-Ks are queued next, not built.
+- Not on the hosted endpoint (yet). Licensing-deal terms from 8-Ks were built next (see dealwatch below).
+
+## dealwatch (2026-12-16 ET, approved by Alexander: last free source from the Dec 16 decisions)
+- Candidates: EDGAR full-text search (efts.sec.gov, via secwatch SECClient with the declared User-Agent) for seven quoted
+  phrases (license/licence agreement, collaboration agreement, collaboration and license, license and collaboration,
+  co-development, option agreement), forms 8-K, in the date window. Hits are kept only if items contains 1.01 and the
+  issuer SIC is 2833/2834/2835/2836/8731. De-duplicated by accession, newest first, at most max_docs documents read.
+- Item 1.01 is taken from its last occurrence (after the cover / contents) to the next Item heading. A filing is a deal
+  if Item 1.01 mentions a licence, collaboration, co-development, co-promotion, option or R&D agreement; settlement
+  filings and financing/credit/merger filings without a licence or collaboration agreement are skipped.
+- Terms: sentences mentioning upfront / up-front, milestone or royalty are kept as snippets with parsed amounts or rate
+  phrases. Forward-looking-statement sentences, bare headings, royalty grant or duration sentences without a rate, and
+  "net proceeds" definitions are dropped. Partner: regexes for 'agreement ... with X ("..")', 'and X ... entered into',
+  'between the Company and X'. All terms are labelled UNVERIFIED.
+- Known limits: one filing can describe several agreements (e.g. Erasca ex-PRC and PRC licences); partner names can be
+  missing for unusual phrasing; upfronts described as historical (acquired private company) are still reported.
+- Watch store prefix deal (tool name deals); tracked fields partner, upfront, milestones, royalties; new filings after
+  the baseline are new_deal.
+- Not on the hosted endpoint (yet).
