@@ -55,6 +55,8 @@ Data sources and attributions
 - U.S. FDA, CDER, REMS@FDA (https://www.accessdata.fda.gov/scripts/cder/rems/index.cfm?event=RemsData.page), via the CSV
   downloads listed there. U.S. government work, public domain. A REMS is a safety program, not an approval; FDA publishes
   no sponsor field and warns that its active/inactive flag in the historical file is inaccurate.
+- U.S. FDA drug enforcement reports (drug recalls), via openFDA (https://open.fda.gov/apis/drug/enforcement/). Public
+  domain / CC0 (https://open.fda.gov/license/). openFDA results are unvalidated; do not rely on them for medical decisions.
 - SEC EDGAR, U.S. Securities and Exchange Commission. Public filing data accessed under the SEC fair-access policy.
 
 Disclaimer

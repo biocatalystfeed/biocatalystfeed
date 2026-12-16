@@ -305,3 +305,17 @@ fdawatch profile Lilly --basic                 # old trials + FDA only
 - **Keys**: `rems:<REMSID>`; tracked fields: state, released_date, latest_version_date, version_count, elements,
   shared_system, product_count, withdrawn_products, name. Two consecutive live runs gave 0 spurious changes.
 - Hosted Cloudflare worker not updated (CLI + local MCP only).
+
+## recallwatch (2026-12-16 ET, weekly improve)
+- **Source**: openFDA drug enforcement endpoint (`https://api.fda.gov/drug/enforcement.json`), same `OpenFDAClient` as
+  fdawatch / crlwatch (throttled ~1 req/s, optional `OPENFDA_API_KEY`). 18,207 records on 2026-12-16 (openFDA last_updated
+  2026-12-09); ~900 reported per year. Public domain / CC0 (open.fda.gov/license).
+- **Why**: closes a source gap seen on Glama-listed competitors (e.g. a paid FDA + ClinicalTrials.gov MCP server with a recall
+  monitor); manufacturing / sterility / Class I recalls are supply and inspection signals for sponsors.
+- **Quirks**: dates are YYYYMMDD; unclassified records have `recall_number` "N/A"; one event can cover many products and
+  two records can share the same NDC list (different lots), so the key is `recall:<event_id>:<sha1(description|code_info)[:10]>`.
+  `openfda` block is missing on many records (OTC / compounded / supplements), so `--rx-only` drops unmapped records.
+  Application filter uses `openfda.application_number:*<6 digits>` (values look like `NDA021402`).
+- **Tracked**: classification, status, recall_number, termination_date, classified_date. Two consecutive live runs of a
+  365-day watch (861 records) gave 0 spurious changes.
+- Hosted Cloudflare worker not updated (CLI + local MCP only).

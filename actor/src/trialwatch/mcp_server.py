@@ -1,4 +1,4 @@
-"""BioCatalystFeed MCP server (stdio): trials, FDA, grants, papers, SEC, EMA, FDA AdCom, FDA CRL, FDA Orange Book, Health Canada NOC and submissions under review, FDA REMS, FDA Purple Book, FDA decision calendar, trial readout calendar and Trials at Risk tools. Works with mcp SDK 1.x (FastMCP) and 2.x (MCPServer)."""
+"""BioCatalystFeed MCP server (stdio): trials, FDA, grants, papers, SEC, EMA, FDA AdCom, FDA CRL, FDA Orange Book, Health Canada NOC and submissions under review, FDA REMS, FDA drug recalls, FDA Purple Book, FDA decision calendar, trial readout calendar and Trials at Risk tools. Works with mcp SDK 1.x (FastMCP) and 2.x (MCPServer)."""
 from __future__ import annotations
 import os
 try:
@@ -15,7 +15,7 @@ INSTRUCTIONS = (
     "BioCatalystFeed: read-only public biotech data (ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, Federal Register "
     "AdComs, EMA (incl. extensions of indication), Health Canada (approvals and submissions under review), NIH RePORTER, PubMed/Europe PMC/preprints, SEC EDGAR). Not investment, legal or medical advice; "
     "always cite the record's source_url. How to choose a tool: "
-    "(1) one-off lookups use search_* / get_trial / get_paper / get_grant / fda_* / ema_medicines / ema_indication_extensions / orange_book_* / health_canada_notices / health_canada_submissions / rems_programs / purple_book_* / orphan_* / sec_pdufa_mentions "
+    "(1) one-off lookups use search_* / get_trial / get_paper / get_grant / fda_* / ema_medicines / ema_indication_extensions / orange_book_* / health_canada_notices / health_canada_submissions / rems_programs / fda_drug_recalls / purple_book_* / orphan_* / sec_pdufa_mentions "
     "(network, change nothing); "
     "(2) 'what is coming up' uses fda_decisions (PDUFA dates, AdComs, approvals, CRLs) and readout_calendar (trial "
     "primary completions); trials_at_risk flags stopped, overdue and slipping trials; company_profile merges everything "
@@ -669,6 +669,46 @@ def rems_changes_since(since: str, watch: str | None = None) -> list[dict]:
 
 
 @_tool("read")
+def fda_drug_recalls(firm: list[str] | None = None, drug: list[str] | None = None, application: list[str] | None = None,
+                     classification: list[str] | None = None, status: list[str] | None = None, keyword: str | None = None,
+                     rx_only: bool = False, since: str | None = None, until: str | None = None, recent_days: int | None = None,
+                     date_by: str = "report", exclude: list[str] | None = None, max_results: int = 50) -> list[dict]:
+    """FDA drug recalls (openFDA drug enforcement reports), newest first: one record per recalled product with
+    classification (Class I = reasonable probability of serious harm, II, III), status (Ongoing / Completed /
+    Terminated), recalling firm, openFDA-mapped brand / generic names and NDA / ANDA / BLA numbers, product
+    description, reason for recall (e.g. CGMP deviations, sterility, impurities, subpotency), distribution, voluntary
+    or FDA-mandated, and initiation / classification / report / termination dates. A Class I recall of a marketed drug or
+    a manufacturing-quality recall can matter for a sponsor's supply and inspections. FDA updates weekly. A recall is
+    not a finding about the drug's safety in general. Data: FDA via openFDA (public domain); results are unvalidated."""
+    from recallwatch.core import search
+    from fdawatch.client import OpenFDAClient
+    return search(OpenFDAClient(), firm=firm, drug=drug, application=application, classification=classification,
+                  status=status, keyword=keyword, rx_only=rx_only, since=since, until=until, date_by=date_by,
+                  recent_days=None if recent_days is None else _clamp(recent_days, 16000, 0), exclude=exclude,
+                  max_records=_clamp(max_results, 500))
+
+
+@_tool("snapshot")
+def snapshot_recalls(name: str, firm: list[str] | None = None, drug: list[str] | None = None,
+                     application: list[str] | None = None, classification: list[str] | None = None,
+                     rx_only: bool = False, recent_days: int | None = None) -> dict:
+    """Snapshot FDA drug recalls (default: reported in the last 365 days) into the local DB; returns new recalls
+    (new_recall) and classification / status / recall-number / termination-date changes since the previous snapshot. Data: FDA via openFDA (public domain). Network call + local write: stores a new run under `name` in the local DB (BIOCATALYSTFEED_DB) and returns {run_id, baseline, records, changes, changes_detail}; the first call for a name is a baseline with no changes. Use fda_drug_recalls for one-off lookups (no write) and recall_changes_since to re-read stored changes later."""
+    from recallwatch.core import run_watch, store
+    from fdawatch.client import OpenFDAClient
+    return run_watch(OpenFDAClient(), store(_db), name, firm=firm, drug=drug, application=application,
+                     classification=classification, rx_only=rx_only,
+                     recent_days=None if recent_days is None else _clamp(recent_days, 16000, 1))
+
+
+@_tool("local")
+def recall_changes_since(since: str, watch: str | None = None) -> list[dict]:
+    """Detected FDA drug recall changes (new_recall, classification_change, status_change, recall_number_change, termination_date_change, classified_date_change) since an ISO date. Reads the local snapshot DB only (no network call); changes exist only after snapshot_recalls has run at least twice for a watch. Returns a list of change records {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no changes were stored since that date. Create or refresh the watch with snapshot_recalls."""
+    from recallwatch.core import store
+    return store(_db).changes(watch=watch, since=since)
+
+
+@_tool("read")
 def health_canada_submissions(company: list[str] | None = None, ingredient: list[str] | None = None, keyword: str | None = None,
                               stage: list[str] | None = None, submission: list[str] | None = None, outcome: list[str] | None = None,
                               new_active_substance: bool = False, priority: bool = False, since: str | None = None,
@@ -837,7 +877,7 @@ def list_watches(tool: str | None = None) -> list[dict]:
     number of runs, first/last run time, records in the last run, changes stored, the saved query, and which snapshot_* and
     *_changes_since tool to use for it. Call this before creating a watch (to reuse an existing name) or before reading
     changes (to find watch names). Reads the local DB only (no network call); an empty list means nothing has been watched yet.
-    tool: optional filter, one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, fda-decisions, readouts."""
+    tool: optional filter, one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, recalls, fda-decisions, readouts."""
     from biowatch.watches import list_watches as _lw, TOOLS
     if tool is not None and tool not in {v[0] for v in TOOLS.values()}:
         raise ValueError("tool must be one of " + ", ".join(v[0] for v in TOOLS.values()))
@@ -848,9 +888,9 @@ def list_watches(tool: str | None = None) -> list[dict]:
 def changes_feed(tool: str = "papers", since: str | None = None, watch: str | None = None, format: str = "json") -> str:
     """Digest of detected changes as a document: format 'json' = JSON Feed 1.1, 'rss' = RSS 2.0, 'markdown' = rendered
     Markdown digest, 'html' = rendered standalone HTML digest (email-ready; nothing is sent).
-    tool: trials | fda | grants | papers | sec | ema | adcom | crl | orange-book | health-canada | purple-book | orphan | ema-indications | health-canada-review | rems | fda-decisions | readouts. Reads the local snapshot DB only (no network call)."""
-    if tool not in ("trials", "fda", "grants", "papers", "sec", "ema", "adcom", "crl", "orange-book", "health-canada", "purple-book", "orphan", "ema-indications", "health-canada-review", "rems", "fda-decisions", "readouts"):
-        raise ValueError("tool must be one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, fda-decisions, readouts")
+    tool: trials | fda | grants | papers | sec | ema | adcom | crl | orange-book | health-canada | purple-book | orphan | ema-indications | health-canada-review | rems | recalls | fda-decisions | readouts. Reads the local snapshot DB only (no network call)."""
+    if tool not in ("trials", "fda", "grants", "papers", "sec", "ema", "adcom", "crl", "orange-book", "health-canada", "purple-book", "orphan", "ema-indications", "health-canada-review", "rems", "recalls", "fda-decisions", "readouts"):
+        raise ValueError("tool must be one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, recalls, fda-decisions, readouts")
     if format not in ("json", "rss", "markdown", "html"): raise ValueError("format must be 'json', 'rss', 'markdown' or 'html'")
     from biowatch import digest
     import json as _json
@@ -858,7 +898,7 @@ def changes_feed(tool: str = "papers", since: str | None = None, watch: str | No
     elif tool == "fda":
         from fdawatch.store import FDAStore; ch = FDAStore(_db).changes(watch=watch, since=since)
     else:
-        mod = {"grants": "grantwatch", "papers": "paperwatch", "sec": "secwatch", "ema": "emawatch", "adcom": "adcomwatch", "crl": "crlwatch", "orange-book": "obwatch", "health-canada": "hcwatch", "purple-book": "pbwatch", "orphan": "odwatch", "ema-indications": "emavarwatch", "health-canada-review": "hcsurwatch", "rems": "remswatch", "fda-decisions": "decisionwatch", "readouts": "readoutwatch"}[tool]
+        mod = {"grants": "grantwatch", "papers": "paperwatch", "sec": "secwatch", "ema": "emawatch", "adcom": "adcomwatch", "crl": "crlwatch", "orange-book": "obwatch", "health-canada": "hcwatch", "purple-book": "pbwatch", "orphan": "odwatch", "ema-indications": "emavarwatch", "health-canada-review": "hcsurwatch", "rems": "remswatch", "recalls": "recallwatch", "fda-decisions": "decisionwatch", "readouts": "readoutwatch"}[tool]
         ch = __import__(f"{mod}.core", fromlist=["store"]).store(_db).changes(watch=watch, since=since)
     title = f"BioCatalystFeed {tool}: {watch or 'all watches'}"
     if format == "markdown": return digest.markdown(title, ch)
