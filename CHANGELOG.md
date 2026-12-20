@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.11 — 2026-12-20
+- MCP Registry: list the hosted remote MCP endpoint (`remotes`: streamable-http `https://mcp.biocat.ai/mcp`) alongside the PyPI stdio package. No functional package changes.
+
 ## 0.4.10 — 2026-12-16
 - New source: **licensing deal terms** from SEC EDGAR 8-K filings, Item 1.01 (Entry into a Material Definitive Agreement), for biotech and pharma issuers (SIC 2833, 2834, 2835, 2836, 8731) (``bcf deals search|watch|changes`` / ``dealwatch``; aliases ``bcf dealwatch``, ``bcf licensing-deals``, ``bcf 8k-deals``). Candidate 8-Ks come from EDGAR full-text search (license, licence, collaboration, co-development and option agreements); only filings listing Item 1.01 are read, and financings, credit, merger, settlement and employment agreements are skipped. Per deal: issuer, ticker, CIK, filing date, agreement type, counterparty, and snippets of the filing sentences stating upfront payments (cash or equity), milestone payments, royalty terms and profit/cost sharing where stated, plus the filing link. Filters: ``--company``, ``--partner``, ``--keyword``, ``--since``/``--until``/``--days``, ``--with-terms``. Terms are UNVERIFIED regex extractions and one filing can cover several agreements; read the linked filing. Financial terms only: no medical, efficacy or comparative claims, no approval odds. Not investment advice.
 - 3 new MCP tools: ``licensing_deal_terms``, ``snapshot_licensing_deals``, ``licensing_deal_changes_since`` (69 stdio tools). ``list_watches`` and ``changes_feed`` accept tool ``deals``.
