@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://biocat.ai",
-  "version": "0.4.10",
+  "version": "0.4.11",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "biocatalystfeed",
-      "version": "0.4.10",
+      "version": "0.4.11",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" },
       "packageArguments": [
@@ -24,5 +24,8 @@
         { "name": "BIOCATALYSTFEED_DB", "description": "Path to the SQLite snapshot DB (default ~/.trialwatch.db)", "isRequired": false, "format": "filepath", "isSecret": false }
       ]
     }
+  ],
+  "remotes": [
+    { "type": "streamable-http", "url": "https://mcp.biocat.ai/mcp" }
   ]
 }
