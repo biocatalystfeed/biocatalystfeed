@@ -56,7 +56,7 @@ const toolUnits = (b) => (Array.isArray(b) ? b.slice(0, 10) : [b]).filter(m => m
 const UPGRADE = "Higher limits via API keys are coming; contact contact@biocat.ai, or self-host for free: pip install biocatalystfeed";
 
 const PROTOCOL = "2025-06-18";
-const UA = "BioCatalystFeed-hosted/0.4.0 (+https://github.com/biocatalystfeed/biocatalystfeed; contact@biocat.ai)";
+const UA = "BioCatalystFeed-hosted/0.4.12 (+https://github.com/biocatalystfeed/biocatalystfeed; contact@biocat.ai)";
 const SEC_UA = "BioCatalystFeed contact@biocat.ai"; // SEC fair-access policy: "Company Name email" format
 const clamp = (n, hi, d) => Math.max(1, Math.min(Number.isFinite(+n) ? Math.floor(+n) : d, hi));
 
@@ -567,7 +567,7 @@ async function handleRpc(msg) {
   switch (method) {
     case "initialize":
       return { jsonrpc: "2.0", id, result: { protocolVersion: PROTOCOL, capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "biocatalystfeed-hosted", version: "0.4.0" },
+        serverInfo: { name: "biocatalystfeed-hosted", version: "0.4.12" },
         instructions: "Read-only public biotech data. Not investment, legal or medical advice. Every record carries verified_as_of, verify_hash, source_url and ticker_confidence. Sources: ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, PubMed, Europe PMC, Federal Register, EMA, Health Canada, SEC EDGAR, Open Targets, RxNorm, NCI Thesaurus. cash_runway is not offered on this hosted endpoint." } };
     case "ping": return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
@@ -609,6 +609,7 @@ export default {
     if (env.HOSTED_SNAPSHOT_BASE) globalThis.__BCF_SNAP = env.HOSTED_SNAPSHOT_BASE;
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, GET, DELETE, OPTIONS", "access-control-allow-headers": "content-type, accept, mcp-session-id, mcp-protocol-version, authorization, x-api-key", "access-control-expose-headers": "retry-after, x-ratelimit-limit, x-ratelimit-remaining, x-daily-limit, x-daily-remaining, x-daily-reset, x-bcf-tier" } });
     if (url.pathname === "/" || url.pathname === "/health") return json({ ok: true, service: "BioCatalystFeed hosted MCP", endpoint: "/mcp", terms: "https://github.com/biocatalystfeed/biocatalystfeed/blob/main/TERMS.md", privacy: "https://github.com/biocatalystfeed/biocatalystfeed/blob/main/PRIVACY.md" });
+    if (url.pathname === "/favicon.ico" && (req.method === "GET" || req.method === "HEAD")) return Response.redirect("https://biocat.ai/favicon.ico", 301);
     if (url.pathname === "/calendar.json" && req.method === "GET") return calendarJson(url);
     if (url.pathname !== "/mcp") return json({ error: "not found" }, 404);
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.12 — 2026-12-21
+- Hosted `licensing_deal_terms`: a bare call such as `{ "days": 30 }` (no `company` / `keyword`) searches recent biotech and pharma 8-K Item 1.01 licensing deals. SEC EDGAR full-text search 429/5xx responses are retried, then an unquoted or combined fallback query is tried; one failed phrase no longer fails the whole tool. Ticker / CIK `company` filters are sent to EDGAR as `ciks` when they resolve. The stdio / Python path uses the same phrase fallback.
+- Hosted Worker: `GET` and `HEAD` `/favicon.ico` redirect to `https://biocat.ai/favicon.ico`.
+- Package, MCP Registry `server.json`, and hosted Worker version strings are `0.4.12`, matching the 30-tool hosted endpoint including Wave 2 `drug_program_lookup` and `programs_by_target`. `cash_runway` stays off the hosted endpoint.
+
 ## Hosted endpoint — Wave 2 (unreleased)
 - New MCP tools `drug_program_lookup` and `programs_by_target` on the stdio server and the hosted Worker. Resolve a drug name, brand, code or synonym to a canonical program record, or list known programs for a gene symbol / target name / Ensembl ID. Sources: Open Targets Platform GraphQL (CC0 1.0), RxNorm, NCI Thesaurus, ClinicalTrials.gov. ChEMBL API is not used. Hosted count is 30; stdio count is 71. `cash_runway` stays off the hosted endpoint. Records keep `source_url`, `verified_as_of` and `verify_hash`. Annotation and registry data only; not medical or investment advice.
 
