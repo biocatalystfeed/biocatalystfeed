@@ -12,9 +12,10 @@ By using the Service you agree to these terms. If you do not agree, do not use t
 
 ## 1. What the Service is
 The Service retrieves public data and returns it to you in a structured form. The hosted MCP endpoint offers a
-read-only subset of tools that query ClinicalTrials.gov, openFDA, PubMed, and the Federal Register. The full software
-and marketplace versions may also use the European Medicines Agency (EMA), NIH RePORTER, Europe PMC, bioRxiv/medRxiv,
-and SEC EDGAR. We don't create the underlying data, and we are not affiliated with or endorsed by any of these sources.
+read-only subset of tools that query ClinicalTrials.gov, openFDA (including Orange Book JSON), FDA Purple Book and
+orphan designations, PubMed, the Federal Register, EMA, Health Canada, NIH RePORTER, and SEC EDGAR. The full software
+and marketplace versions also include watches, change history, and `cash_runway`. We don't create the underlying data,
+and we are not affiliated with or endorsed by any of these sources.
 
 ## 2. Not advice
 **Nothing in the Service is investment, legal, or medical advice.** Data may be incomplete, delayed, or wrong.

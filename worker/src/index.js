@@ -2,6 +2,10 @@
 // Built-in read-only tools call public APIs directly (ClinicalTrials.gov, openFDA, PubMed, Federal Register).
 // No request bodies or query arguments are logged; Cloudflare's platform may keep standard request logs.
 import { DurableObject } from "cloudflare:workers";
+import { RETRACTION_TOOL } from "./retraction.js";
+import { makeLandscapeTools } from "./landscape.js";
+import { makeRegulatoryTools } from "./regulatory.js";
+import { makeWave1Tools } from "./wave1.js";
 const RATE_LIMIT = 30, RATE_WINDOW_MS = 60_000;
 // Daily quota (UTC day) in "tool calls". Overridable via [vars] DAILY_LIMIT_ANON; key tiers via the optional API_KEYS KV.
 const DAILY_LIMIT_ANON = 200, DAY_MS = 86_400_000;
@@ -211,8 +215,8 @@ async function enrich(out, useSec = true) {
   const asOf = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   let names = null; if (useSec) try { names = await secNames(); } catch { names = null; }
   const one = async r => {
-    if (!r || typeof r !== "object" || Array.isArray(r) || r.verify_hash || !("url" in r || "key" in r || "nct_id" in r)) return;
-    const nm = r.sponsor || r.company || r.lead_sponsor;
+    if (!r || typeof r !== "object" || Array.isArray(r) || r.verify_hash || !("url" in r || "key" in r || "nct_id" in r || "source_url" in r)) return;
+    const nm = r.sponsor || r.company || r.lead_sponsor || r.applicant || r.manufacturer || r.holder;
     if (nm && !("ticker_confidence" in r)) { const t = tickerMatch(nm, names, r.ticker); Object.assign(r, t, r.ticker ? { ticker: r.ticker } : {}); }
     await stamp(r, asOf);
   };
@@ -358,7 +362,7 @@ async function decApprovals(a, today, since) {
 
 const TOOLS = {
   search_trials: {
-    description: "Search clinical trials (ClinicalTrials.gov by default). Set `include_global: true` to also include links to records in non-FDA/EMA registries (China's ChiCTR, other WHO-listed national registries). Global results carry `registry_class: \"non-FDA/EMA registry\"` and a `global_disclaimer`. Off by default. Links (registry ID + URL from ClinicalTrials.gov secondary IDs) are in each trial's global_links. When showing global results to a user, keep the label and the disclaimer. Most recently updated first; phases e.g. [\"PHASE2\",\"PHASE3\"]; statuses e.g. [\"RECRUITING\"].",
+    description: "Find clinical trials by sponsor, condition, intervention, phase, or status. Most recently updated first. Set include_global: true to also include labelled links to non-FDA/EMA registries. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: {
       sponsor: { type: "string", description: "Sponsor/company name, free text (ClinicalTrials.gov query.spons). Known tickers/names are alias-resolved, e.g. 'TERN' -> 'Terns, Inc.'." },
       condition: { type: "string", description: "Condition or disease, free text (e.g. 'obesity')." },
@@ -384,7 +388,7 @@ const TOOLS = {
       return out;
     } },
   get_trial: {
-    description: "Get one trial record from ClinicalTrials.gov by NCT ID.",
+    description: "Inspect one ClinicalTrials.gov trial by NCT ID. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: { nct_id: { type: "string", description: "ClinicalTrials.gov ID: 'NCT' followed by 8 digits, e.g. NCT04184622." } }, required: ["nct_id"] },
     async run(a) {
       if (!/^NCT\d{8}$/i.test(a.nct_id || "")) throw new Error("nct_id must look like NCT01234567");
@@ -393,7 +397,7 @@ const TOOLS = {
       return trialRow(d);
     } },
   fda_approvals: {
-    description: "Drugs@FDA submissions from openFDA (Data provided by the U.S. FDA). Filter by sponsor name.",
+    description: "Find Drugs@FDA applications and submissions for a sponsor. Data provided by the U.S. FDA via openFDA. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: { sponsor: { type: "string", description: "Drugs@FDA sponsor_name as openFDA stores it (upper-case abbreviation, e.g. 'LILLY', 'MADRIGAL')." }, max_results: { type: "integer", default: 20, maximum: 100, description: "Maximum applications to return (1-100)." } },
       required: ["sponsor"] },
     async run(a) {
@@ -403,10 +407,12 @@ const TOOLS = {
         application_number: r.application_number, sponsor: r.sponsor_name,
         brand_names: [...new Set((r.products || []).map(p => p.brand_name))],
         submissions: (r.submissions || []).slice(0, 5).map(x => ({ type: x.submission_type, number: x.submission_number, status: x.submission_status, date: x.submission_status_date })),
+        url: `https://www.accessdata.fda.gov/scripts/cder/daf/index.cfm?event=overview.process&ApplNo=${String(r.application_number || "").replace(/\D/g, "")}`,
+        source_url: `https://api.fda.gov/drug/drugsfda.json?search=application_number:${r.application_number}`,
       }));
     } },
   search_papers: {
-    description: "Search PubMed, Europe PMC and preprints. Set `include_global: true` to flag papers from studies run outside US/EU oversight (`jurisdiction_flag`). Off by default. (Hosted endpoint: PubMed via NCBI E-utilities; affiliation countries for flags from Europe PMC metadata; \"unknown\" when no country is found, never guessed.) Citation metadata and links only. When showing flagged papers to a user, keep the label and global_disclaimer.",
+    description: "Find biomedical papers in PubMed by keyword. Citation metadata and links only. Set include_global: true to flag papers whose affiliation countries are outside US/EU oversight. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: { keyword: { type: "string", description: "PubMed query syntax, e.g. 'tirzepatide AND obesity' or 'Viking Therapeutics[ad]'." }, max_records: { type: "integer", default: 10, maximum: 50, description: "Maximum papers to return (1-50)." },
       include_global: { type: "boolean", default: false, description: INCLUDE_GLOBAL_DESC },
       global_sources: { type: "array", items: { type: "string", enum: GLOBAL_SOURCES }, description: GLOBAL_SOURCES_DESC } }, required: ["keyword"] },
@@ -432,7 +438,7 @@ const TOOLS = {
       return out;
     } },
   fda_complete_response_letters: {
-    description: "FDA complete response letters (CRLs) for NDAs/BLAs from openFDA, newest letter first: company, application number(s), letter date, application_status ('Approved' = approved since, 'Unapproved' = not yet), deficiency topics (facility, product_quality, clinical, clinical_pharmacology, nonclinical, safety, human_factors) parsed from the letter's section headings, and the PDF link. since/until filter the letter date (YYYY-MM-DD); application e.g. 'NDA 218705' or '218705'; keyword matches company or any word in the letter. FDA publishes CRLs with a lag and redactions. Source: U.S. FDA / openFDA (public domain). Factual record only; not investment, legal or medical advice.",
+    description: "Find FDA complete response letters for NDAs and BLAs, newest first, with company, application, letter date, approval status since the letter, deficiency topics, and the PDF link. FDA publishes these letters with a lag and redactions. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: {
       company: { type: "string", description: "Company name phrase as it appears on the letter." },
       application: { type: "string", description: "NDA/BLA number, e.g. 'NDA 218705', 'BLA 761308' or '218705'." },
@@ -466,7 +472,7 @@ const TOOLS = {
       return out;
     } },
   fda_decisions: {
-    description: "FDA decision calendar: upcoming and recent FDA decision events, upcoming soonest first, then past newest first. kinds: 'pdufa' = PDUFA / target action dates disclosed by companies in SEC 8-K filings (FDA does not publish them; confidence 'company-disclosed', UNVERIFIED regex extraction - read the linked filing), 'adcom' = FDA advisory committee meetings from Federal Register notices (confidence 'scheduled'; status scheduled/postponed/cancelled/held), 'approval' = original approvals and efficacy supplements from Drugs@FDA (needs drug or company), 'crl' = complete response letters from openFDA. Each event has date, date_precision, confidence, status, company, ticker, drug, title, url (official record) and provenance {source, field, method}. Returns {events, errors}. Hosted endpoint is read-only (no watches); for change notifications use the open-source package's snapshot_fda_decisions. Scheduling/reference data, not investment advice.",
+    description: "Track upcoming and recent FDA decision events: company-disclosed PDUFA dates from SEC 8-K filings (FDA does not publish PDUFA dates; these dates are unverified and often move), advisory committee meetings, Drugs@FDA approvals, and complete response letters. Upcoming events first. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: {
       drug: { type: "string", description: "Drug name or code (e.g. 'tirzepatide'); matched against 8-K text, AdCom notices, Drugs@FDA names and CRL text." },
       company: { type: "string", description: "Company name or ticker (matched against the SEC filer name/ticker, Drugs@FDA sponsor and CRL company)." },
@@ -495,7 +501,7 @@ const TOOLS = {
       return { events: [...up, ...past].slice(0, clamp(a.max_results, 100, 30)), errors, disclaimer: "Scheduling/reference data, not investment advice. pdufa dates are company-disclosed and unverified." };
     } },
   readout_calendar: {
-    description: "Market-wide clinical trial readout calendar from ClinicalTrials.gov: trials whose PRIMARY COMPLETION DATE (last participant examined for the primary outcome; top-line data usually follow weeks to months later) falls in the window, soonest first. Default: active, industry-sponsored PHASE2/PHASE3 trials, next 90 days. Each record: nct_id, title, readout_date, date_precision, readout_date_type (ESTIMATED = anticipated, often slips; ACTUAL), status, phase, sponsor, ticker, ticker_confidence (0-1), ticker_method, conditions, enrollment, url, and provenance verified_as_of, verify_hash, source_url. Returns {window, readouts}. Hosted endpoint is read-only; for slip/new-readout alerts use the open-source package's snapshot_readouts. Not investment advice.",
+    description: "Track clinical trial primary completion dates in a date window, soonest first. Default: active industry Phase 2/3 trials in the next 90 days. ESTIMATED dates are sponsor-reported and often slip; top-line results usually follow later. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: {
       sponsor: { type: "string", description: "Lead sponsor name or ticker (known tickers alias-resolved, e.g. 'VKTX')." },
       condition: { type: "string", description: "Condition or disease, free text (e.g. 'obesity')." },
@@ -509,7 +515,7 @@ const TOOLS = {
       max_results: { type: "integer", default: 100, maximum: 1000, description: "Maximum readouts to return (1-1000)." } } },
     run: a => readoutCalendar(a) },
   trials_at_risk: {
-    description: "Trials at Risk from ClinicalTrials.gov, highest risk_score first. Flags (severity): stopped (3: SUSPENDED/TERMINATED/WITHDRAWN updated within lookback_days, why_stopped in detail), overdue (2: active trial whose ESTIMATED primary completion date passed), stale_overdue (+1: and the record was not updated for a year). History-based flags (delayed, enrollment_shortfall, enrollment_cut) need local snapshots and are only in the open-source package. Records carry readout_calendar fields plus risk_flags and risk_score. Not investment advice.",
+    description: "Find trials that recently stopped, or whose estimated primary completion date has passed while the trial is still active. Highest risk_score first. History-based delay and enrollment flags need the local package. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: {
       sponsor: { type: "string", description: "Lead sponsor name or ticker (alias-resolved)." },
       condition: { type: "string", description: "Condition or disease, free text." },
@@ -534,16 +540,20 @@ const TOOLS = {
       rows.sort((x, y) => y.risk_score - x.risk_score || (x.readout_date || "").localeCompare(y.readout_date || ""));
       return { trials: rows.slice(0, n), disclaimer: "Registry signals only, not a prediction of trial failure. Not investment advice." };
     } },
+  ...makeWave1Tools({ getJSON, ctSponsor }),
   fda_adcom_meetings: {
-    description: "FDA advisory committee meeting notices from the Federal Register, newest first: title, publication date, document number and link. Source: Federal Register (U.S. government, public domain).",
+    description: "Find FDA advisory committee meeting notices from the Federal Register, newest first. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: { since: { type: "string", description: "Notice publication date from (YYYY-MM-DD)." }, max_results: { type: "integer", default: 20, maximum: 100, description: "Maximum notices to return (1-100)." } } },
     async run(a) {
       const q = new URLSearchParams({ "conditions[agencies][]": "food-and-drug-administration", "conditions[type][]": "NOTICE",
         "conditions[term]": "\"advisory committee\" \"notice of meeting\"", per_page: "100", order: "newest" });
       if (a.since && /^\d{4}-\d{2}-\d{2}$/.test(a.since)) q.set("conditions[publication_date][gte]", a.since);
       const d = await getJSON(`https://www.federalregister.gov/api/v1/documents.json?${q}`);
-      return (d?.results || []).filter(r => /advisory committee/i.test(r.title) && /notice of (public )?meeting/i.test(r.title)).slice(0, clamp(a.max_results, 100, 20)).map(r => ({ title: r.title, publication_date: r.publication_date, document_number: r.document_number, url: r.html_url }));
+      return (d?.results || []).filter(r => /advisory committee/i.test(r.title) && /notice of (public )?meeting/i.test(r.title)).slice(0, clamp(a.max_results, 100, 20)).map(r => ({ title: r.title, publication_date: r.publication_date, document_number: r.document_number, url: r.html_url, source_url: r.html_url }));
     } },
+  paper_retraction_check: RETRACTION_TOOL,
+  ...makeLandscapeTools({ getJSON, isoDay, tickerMatch, secNames, clamp }),
+  ...makeRegulatoryTools(getJSON),
 };
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-expose-headers": "retry-after, x-ratelimit-limit, x-ratelimit-remaining, x-daily-limit, x-daily-remaining, x-daily-reset, x-bcf-tier", "x-content-type-options": "nosniff", "cache-control": "no-store", ...extra } });
@@ -556,7 +566,7 @@ async function handleRpc(msg) {
     case "initialize":
       return { jsonrpc: "2.0", id, result: { protocolVersion: PROTOCOL, capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "biocatalystfeed-hosted", version: "0.4.0" },
-        instructions: "Read-only public biotech data. Not investment, legal or medical advice. Every record carries verified_as_of, verify_hash, source_url and ticker_confidence. Sources: ClinicalTrials.gov, openFDA (incl. FDA complete response letters; public domain), PubMed, Europe PMC, Federal Register." } };
+        instructions: "Read-only public biotech data. Not investment, legal or medical advice. Every record carries verified_as_of, verify_hash, source_url and ticker_confidence. Sources: ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, PubMed, Europe PMC, Federal Register, EMA, Health Canada, SEC EDGAR. cash_runway is not offered on this hosted endpoint." } };
     case "ping": return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
       return { jsonrpc: "2.0", id, result: { tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: true, openWorldHint: true } })) } };
@@ -564,7 +574,8 @@ async function handleRpc(msg) {
       const t = TOOLS[params.name];
       if (!t) return rpcErr(id, -32602, `unknown tool: ${params.name}`);
       try {
-        const out = await enrich(await t.run(params.arguments || {})); // provenance + ticker confidence on every record
+        const raw = await t.run(params.arguments || {});
+        const out = t.noEnrich ? raw : await enrich(raw); // provenance + ticker confidence on every record
         return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: { result: out } } };
       } catch (e) {
         return { jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text: String(e.message || e) }] } };
@@ -593,6 +604,7 @@ async function calendarJson(url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (env.HOSTED_SNAPSHOT_BASE) globalThis.__BCF_SNAP = env.HOSTED_SNAPSHOT_BASE;
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, GET, DELETE, OPTIONS", "access-control-allow-headers": "content-type, accept, mcp-session-id, mcp-protocol-version, authorization, x-api-key", "access-control-expose-headers": "retry-after, x-ratelimit-limit, x-ratelimit-remaining, x-daily-limit, x-daily-remaining, x-daily-reset, x-bcf-tier" } });
     if (url.pathname === "/" || url.pathname === "/health") return json({ ok: true, service: "BioCatalystFeed hosted MCP", endpoint: "/mcp", terms: "https://github.com/biocatalystfeed/biocatalystfeed/blob/main/TERMS.md", privacy: "https://github.com/biocatalystfeed/biocatalystfeed/blob/main/PRIVACY.md" });
     if (url.pathname === "/calendar.json" && req.method === "GET") return calendarJson(url);

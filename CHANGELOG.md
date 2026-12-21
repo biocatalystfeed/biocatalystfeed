@@ -1,5 +1,8 @@
 # Changelog
 
+## Hosted endpoint — Wave 1 (unreleased)
+- Hosted Worker: promote 13 read-only package tools (`sponsor_pipeline`, `company_profile`, Orange Book, Purple Book, orphan designations, EMA medicines and indication extensions, Health Canada NOCs, licensing deal terms). Restore the six live hosted tools that were missing from this source tree (`paper_retraction_check`, `condition_landscape`, `condition_momentum`, `rems_programs`, `health_canada_submissions`, `fda_drug_recalls`). Hosted count is 28. `cash_runway` stays off. Tool descriptions now lead with Find / Track / Inspect / Verify / Compare. Health Canada NOCs need the published snapshot `hc-noc.json` because the live tables do not fit Worker memory.
+
 ## 0.4.11 — 2026-12-20
 - MCP Registry: list the hosted remote MCP endpoint (`remotes`: streamable-http `https://mcp.biocat.ai/mcp`) alongside the PyPI stdio package. No functional package changes.
 
