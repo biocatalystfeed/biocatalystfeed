@@ -1,4 +1,4 @@
-"""Hosted Worker Wave 1: 28 read-only tools, cash_runway kept off, outcome-oriented descriptions."""
+"""Hosted Worker Wave 1 tools plus Wave 2 drug-program tools; cash_runway kept off."""
 from pathlib import Path
 import re
 
@@ -16,11 +16,13 @@ HOSTED = [
     "sponsor_pipeline", "company_profile", "orange_book_protections", "orange_book_loe", "purple_book_products",
     "purple_book_exclusivity", "purple_book_biosimilar_landscape", "orphan_designations", "orphan_exclusivity",
     "ema_medicines", "ema_indication_extensions", "health_canada_notices", "licensing_deal_terms",
+    "drug_program_lookup", "programs_by_target",
 ]
 
 
 def test_hosted_wave1_tools_are_wired_and_cash_runway_stays_off():
-    blob = "\n".join([SRC, WAVE, LAND, REG, RET])
+    WAVE2 = (ROOT / "worker" / "src" / "wave2.js").read_text()
+    blob = "\n".join([SRC, WAVE, WAVE2, LAND, REG, RET])
     for name in HOSTED:
         assert re.search(rf"\b{name}\s*:", blob), name
     assert "cash_runway:" not in blob
@@ -30,10 +32,11 @@ def test_hosted_wave1_tools_are_wired_and_cash_runway_stays_off():
 
 
 def test_hosted_descriptions_are_outcome_oriented():
-    blob = "\n".join([SRC, WAVE, LAND, REG, RET])
+    WAVE2 = (ROOT / "worker" / "src" / "wave2.js").read_text()
+    blob = "\n".join([SRC, WAVE, WAVE2, LAND, REG, RET])
     desc = re.findall(r'description:\s*(?:`([^`]+)`|"([^"]+)")', blob)
     hosted = [a or b for a, b in desc if (a or b).startswith(("Find", "Track", "Inspect", "Verify", "Compare"))]
-    assert len(hosted) >= 28
+    assert len(hosted) >= 30
     joined = " ".join(hosted)
     assert "source_url" in joined and "verify_hash" in joined
     assert "Pipeline-Pulse" not in joined

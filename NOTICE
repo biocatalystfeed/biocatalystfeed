@@ -57,6 +57,14 @@ Data sources and attributions
   no sponsor field and warns that its active/inactive flag in the historical file is inaccurate.
 - U.S. FDA drug enforcement reports (drug recalls), via openFDA (https://open.fda.gov/apis/drug/enforcement/). Public
   domain / CC0 (https://open.fda.gov/license/). openFDA results are unvalidated; do not rely on them for medical decisions.
+- Open Targets Platform GraphQL API (https://api.platform.opentargets.org/api/v4/graphql). Platform data marked CC0 1.0
+  (https://platform-docs.opentargets.org/licence). Used for canonical drug and target program annotation. Open Targets
+  drug identifiers may resemble ChEMBL accessions because that is the Platform key; this software does not call the
+  ChEMBL API. Open Targets does not endorse this product.
+- RxNorm / RxNav, U.S. National Library of Medicine (https://rxnav.nlm.nih.gov). Public-domain NLM terminology used
+  to resolve drug, brand and ingredient names to RxCUIs.
+- NCI Thesaurus, National Cancer Institute, via the EVS REST API (https://api-evsrest.nci.nih.gov). Public-domain NCI
+  terminology used for drug synonym and code resolution. Definitions are not copied into tool output.
 - SEC EDGAR, U.S. Securities and Exchange Commission. Public filing data accessed under the SEC fair-access policy,
   including XBRL financial data from the data.sec.gov companyconcept API (cash runway estimates are our own arithmetic
   on reported figures, not SEC data and not investment advice). Licensing deal terms (dealwatch) are our own

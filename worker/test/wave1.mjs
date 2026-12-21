@@ -5,11 +5,11 @@ const rpc = async (method, params) => (await (await fetch(base, { method: "POST"
 const listed = (await rpc("tools/list", {})).result.tools;
 const names = listed.map(t => t.name);
 console.log("tools:", names.length, names.join(", "));
-const need = ["search_trials", "get_trial", "fda_approvals", "search_papers", "fda_complete_response_letters", "fda_decisions", "readout_calendar", "trials_at_risk", "fda_adcom_meetings", "paper_retraction_check", "condition_landscape", "condition_momentum", "rems_programs", "health_canada_submissions", "fda_drug_recalls", "sponsor_pipeline", "company_profile", "orange_book_protections", "orange_book_loe", "purple_book_products", "purple_book_exclusivity", "purple_book_biosimilar_landscape", "orphan_designations", "orphan_exclusivity", "ema_medicines", "ema_indication_extensions", "health_canada_notices", "licensing_deal_terms"];
+const need = ["search_trials", "get_trial", "fda_approvals", "search_papers", "fda_complete_response_letters", "fda_decisions", "readout_calendar", "trials_at_risk", "fda_adcom_meetings", "paper_retraction_check", "condition_landscape", "condition_momentum", "rems_programs", "health_canada_submissions", "fda_drug_recalls", "sponsor_pipeline", "company_profile", "orange_book_protections", "orange_book_loe", "purple_book_products", "purple_book_exclusivity", "purple_book_biosimilar_landscape", "orphan_designations", "orphan_exclusivity", "ema_medicines", "ema_indication_extensions", "health_canada_notices", "licensing_deal_terms", "drug_program_lookup", "programs_by_target"];
 const missing = need.filter(n => !names.includes(n));
 if (missing.length) throw new Error("missing tools: " + missing.join(", "));
 if (names.includes("cash_runway")) throw new Error("cash_runway must stay off the hosted endpoint");
-if (names.length !== 28) throw new Error("expected 28 hosted tools, got " + names.length);
+if (names.length !== 30) throw new Error("expected 30 hosted tools, got " + names.length);
 for (const t of listed) {
   if (!/^(Find|Track|Inspect|Verify|Compare)\b/.test(t.description)) throw new Error(t.name + " description must start with Find/Track/Inspect/Verify/Compare");
   if (/competitor|Pipeline-Pulse|Dropwatch|DataLookout/i.test(t.description)) throw new Error(t.name + " description mentions a competitor");

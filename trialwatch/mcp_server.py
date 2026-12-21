@@ -13,9 +13,9 @@ from .store import Store
 
 INSTRUCTIONS = (
     "BioCatalystFeed: read-only public biotech data (ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, Federal Register "
-    "AdComs, EMA (incl. extensions of indication), Health Canada (approvals and submissions under review), NIH RePORTER, PubMed/Europe PMC/preprints, SEC EDGAR). Not investment, legal or medical advice; "
+    "AdComs, EMA (incl. extensions of indication), Health Canada (approvals and submissions under review), NIH RePORTER, PubMed/Europe PMC/preprints, SEC EDGAR, Open Targets, RxNorm, NCI Thesaurus). Not investment, legal or medical advice; "
     "always cite the record's source_url. How to choose a tool: "
-    "(1) one-off lookups use search_* / get_trial / get_paper / get_grant / fda_* / ema_medicines / ema_indication_extensions / orange_book_* / health_canada_notices / health_canada_submissions / rems_programs / fda_drug_recalls / cash_runway / licensing_deal_terms / purple_book_* / orphan_* / sec_pdufa_mentions "
+    "(1) one-off lookups use search_* / get_trial / get_paper / get_grant / fda_* / ema_medicines / ema_indication_extensions / orange_book_* / health_canada_notices / health_canada_submissions / rems_programs / fda_drug_recalls / cash_runway / licensing_deal_terms / purple_book_* / orphan_* / sec_pdufa_mentions / drug_program_lookup / programs_by_target "
     "(network, change nothing); "
     "(2) 'what is coming up' uses fda_decisions (PDUFA dates, AdComs, approvals, CRLs) and readout_calendar (trial "
     "primary completions); trials_at_risk flags stopped, overdue and slipping trials; company_profile merges everything "
@@ -922,6 +922,30 @@ def readout_changes_since(since: str, watch: str | None = None) -> list[dict]:
     exist only after snapshot_readouts has run at least twice for a watch. Returns a list of change records {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no changes were stored since that date. Create or refresh the watch with snapshot_readouts."""
     from readoutwatch.core import store
     return store(_db).changes(watch=watch, since=since)
+
+
+@_tool("read")
+def drug_program_lookup(query: str, max_trials: int = 10, max_indications: int = 8) -> dict:
+    """Find a canonical drug or clinical-program record from a name, brand, development code, synonym, RxCUI, or Open
+    Targets ID (e.g. 'semaglutide', 'Ozempic', 'lecanemab', 'tirzepatide'). Returns canonical name, synonyms, modality,
+    targets and mechanisms of action, lead indications and highest clinical stage, sponsors, active or upcoming
+    ClinicalTrials.gov trials, and identifiers (Open Targets ID, RxCUI, NCI Thesaurus code, NCT IDs). Sources: Open
+    Targets Platform (CC0), RxNorm, NCI Thesaurus, ClinicalTrials.gov. Annotation and registry data only; not medical
+    or investment advice."""
+    from .programs import drug_program_lookup as _lookup
+    return _lookup(query, max_trials=_clamp(max_trials, 25), max_indications=_clamp(max_indications, 20))
+
+
+@_tool("read")
+def programs_by_target(target: str, min_phase: str | None = None, modality: str | None = None,
+                       limit: int = 15, max_trials: int = 3) -> dict:
+    """Find known drug programs for a gene symbol, target name, or Ensembl ID (e.g. 'GLP1R', 'PCSK9', 'PDCD1', 'KRAS').
+    Each program has canonical drug name, modality, mechanism of action, indications, max clinical stage, sponsors, and
+    a short ClinicalTrials.gov trial summary with key NCT IDs. Optional filters: min_phase, modality, limit. Sources:
+    Open Targets Platform (CC0) and ClinicalTrials.gov. Annotation and registry data only; not medical or investment advice."""
+    from .programs import programs_by_target as _by_target
+    return _by_target(target, min_phase=min_phase, modality=modality, limit=_clamp(limit, 25),
+                      max_trials=_clamp(max_trials, 5, 0))
 
 
 @_tool("read")

@@ -6,6 +6,7 @@ import { RETRACTION_TOOL } from "./retraction.js";
 import { makeLandscapeTools } from "./landscape.js";
 import { makeRegulatoryTools } from "./regulatory.js";
 import { makeWave1Tools } from "./wave1.js";
+import { makeWave2Tools } from "./wave2.js";
 const RATE_LIMIT = 30, RATE_WINDOW_MS = 60_000;
 // Daily quota (UTC day) in "tool calls". Overridable via [vars] DAILY_LIMIT_ANON; key tiers via the optional API_KEYS KV.
 const DAILY_LIMIT_ANON = 200, DAY_MS = 86_400_000;
@@ -541,6 +542,7 @@ const TOOLS = {
       return { trials: rows.slice(0, n), disclaimer: "Registry signals only, not a prediction of trial failure. Not investment advice." };
     } },
   ...makeWave1Tools({ getJSON, ctSponsor }),
+  ...makeWave2Tools(),
   fda_adcom_meetings: {
     description: "Find FDA advisory committee meeting notices from the Federal Register, newest first. Every record includes source_url, verified_as_of, and verify_hash. Read-only. Not medical or investment advice.",
     inputSchema: { type: "object", properties: { since: { type: "string", description: "Notice publication date from (YYYY-MM-DD)." }, max_results: { type: "integer", default: 20, maximum: 100, description: "Maximum notices to return (1-100)." } } },
@@ -566,7 +568,7 @@ async function handleRpc(msg) {
     case "initialize":
       return { jsonrpc: "2.0", id, result: { protocolVersion: PROTOCOL, capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "biocatalystfeed-hosted", version: "0.4.0" },
-        instructions: "Read-only public biotech data. Not investment, legal or medical advice. Every record carries verified_as_of, verify_hash, source_url and ticker_confidence. Sources: ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, PubMed, Europe PMC, Federal Register, EMA, Health Canada, SEC EDGAR. cash_runway is not offered on this hosted endpoint." } };
+        instructions: "Read-only public biotech data. Not investment, legal or medical advice. Every record carries verified_as_of, verify_hash, source_url and ticker_confidence. Sources: ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, PubMed, Europe PMC, Federal Register, EMA, Health Canada, SEC EDGAR, Open Targets, RxNorm, NCI Thesaurus. cash_runway is not offered on this hosted endpoint." } };
     case "ping": return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
       return { jsonrpc: "2.0", id, result: { tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: true, openWorldHint: true } })) } };

@@ -1,5 +1,8 @@
 # Changelog
 
+## Hosted endpoint — Wave 2 (unreleased)
+- New MCP tools `drug_program_lookup` and `programs_by_target` on the stdio server and the hosted Worker. Resolve a drug name, brand, code or synonym to a canonical program record, or list known programs for a gene symbol / target name / Ensembl ID. Sources: Open Targets Platform GraphQL (CC0 1.0), RxNorm, NCI Thesaurus, ClinicalTrials.gov. ChEMBL API is not used. Hosted count is 30; stdio count is 71. `cash_runway` stays off the hosted endpoint. Records keep `source_url`, `verified_as_of` and `verify_hash`. Annotation and registry data only; not medical or investment advice.
+
 ## Hosted endpoint — Wave 1 (unreleased)
 - Hosted Worker: promote 13 read-only package tools (`sponsor_pipeline`, `company_profile`, Orange Book, Purple Book, orphan designations, EMA medicines and indication extensions, Health Canada NOCs, licensing deal terms). Restore the six live hosted tools that were missing from this source tree (`paper_retraction_check`, `condition_landscape`, `condition_momentum`, `rems_programs`, `health_canada_submissions`, `fda_drug_recalls`). Hosted count is 28. `cash_runway` stays off. Tool descriptions now lead with Find / Track / Inspect / Verify / Compare. Health Canada NOCs need the published snapshot `hc-noc.json` because the live tables do not fit Worker memory.
 
