@@ -428,15 +428,56 @@ function partnerOf(t) {
   for (const rx of pats) { const m = rx.exec(t); if (m) return m[1].replace(/\s+/g, " ").trim().slice(0, 160); }
   return null;
 }
-async function secJSON(url) {
-  const r = await fetch(url, { headers: { "user-agent": SEC_UA, accept: "application/json" }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error("sec.gov HTTP " + r.status);
-  return r.json();
+const SEC_RETRY = new Set([429, 500, 502, 503, 504]);
+const secPause = (ms) => globalThis.__BCF_TEST__ ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+async function secFetch(url, accept) {
+  let last = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { "user-agent": SEC_UA, ...(accept ? { accept } : {}) }, signal: AbortSignal.timeout(15000) });
+      if (r.ok) return r;
+      last = new Error("sec.gov HTTP " + r.status);
+      if (!SEC_RETRY.has(r.status) || attempt === 2) throw last;
+    } catch (e) {
+      const msg = String(e && e.message || e);
+      if (/^sec\.gov HTTP 4\d\d$/.test(msg) && msg !== "sec.gov HTTP 429") throw e;
+      last = /^sec\.gov HTTP /.test(msg) ? e : new Error(`sec.gov unavailable (${e && e.name === "TimeoutError" ? "timed out" : "network error"})`);
+      if (attempt === 2) throw last;
+    }
+    await secPause(250 * (attempt + 1));
+  }
+  throw last;
 }
+async function secJSON(url) { return (await secFetch(url, "application/json")).json(); }
 async function secText(url) {
-  const r = await fetch(url, { headers: { "user-agent": SEC_UA }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error("sec.gov HTTP " + r.status);
+  const r = await secFetch(url);
   return (await r.text()).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+}
+function eftsUrl(q, since, until, ciks) {
+  const p = new URLSearchParams({ q, forms: "8-K", dateRange: "custom", startdt: since, enddt: until });
+  if (ciks) p.set("ciks", String(ciks).padStart(10, "0"));
+  return `https://efts.sec.gov/LATEST/search-index?${p}`;
+}
+async function secSearchIndex(q, since, until, ciks) {
+  const variants = [q], bare = String(q).replace(/"/g, "").trim();
+  if (bare && bare !== q) variants.push(bare);
+  let last;
+  for (const qq of variants) {
+    try { return await secJSON(eftsUrl(qq, since, until, ciks)); }
+    catch (e) { last = e; }
+  }
+  throw last;
+}
+async function resolveDealCiks(company) {
+  if (!company) return null;
+  const s = String(company).trim();
+  if (/^(?:cik)?\s*\d{1,10}$/i.test(s)) return s.replace(/\D/g, "").padStart(10, "0");
+  if (!/^[A-Za-z][A-Za-z.\-]{0,5}$/.test(s)) return null;
+  try {
+    const d = await secJSON("https://www.sec.gov/files/company_tickers.json");
+    const hit = Object.values(d || {}).find(v => String(v.ticker || "").toUpperCase() === s.toUpperCase());
+    return hit ? String(hit.cik_str).padStart(10, "0") : null;
+  } catch { return null; }
 }
 
 export function makeWave1Tools({ getJSON, ctSponsor }) {
@@ -708,9 +749,8 @@ export function makeWave1Tools({ getJSON, ctSponsor }) {
         const since = a.since || isoDay(-clamp(a.days, 365, 90));
         const maxDocs = clamp(a.max_docs, 10, 8), maxRec = clamp(a.max_records, 25, 15);
         const seen = new Set(), cands = [];
-        for (const q of DEAL_QS) {
-          const p = new URLSearchParams({ q, forms: "8-K", dateRange: "custom", startdt: since, enddt: until });
-          const d = await secJSON(`https://efts.sec.gov/LATEST/search-index?${p}`);
+        const ciks = await resolveDealCiks(a.company);
+        const takeHits = (d) => {
           for (const h of d?.hits?.hits || []) {
             const src = h._source || {}, adsh = src.adsh || String(h._id || "").split(":")[0];
             if (!adsh || seen.has(adsh)) continue;
@@ -720,6 +760,18 @@ export function makeWave1Tools({ getJSON, ctSponsor }) {
             if (a.company && !low((src.display_names || []).join(" ")).includes(low(a.company))) continue;
             cands.push({ h, src, adsh });
           }
+        };
+        // Bare calls ({days} only) search EDGAR with the deal phrases alone. A single SEC 5xx used to fail the
+        // whole tool; retry, fall back to an unquoted / combined query, and keep going if one phrase fails.
+        let searched = 0;
+        for (const q of DEAL_QS) {
+          if (searched) await secPause(200);
+          try { takeHits(await secSearchIndex(q, since, until, ciks)); searched++; }
+          catch { /* keep other phrases; fallback below if every phrase fails */ }
+        }
+        if (!searched) {
+          try { takeHits(await secSearchIndex(DEAL_QS.join(" OR "), since, until, ciks)); searched++; }
+          catch { throw new Error("SEC EDGAR full-text search is temporarily unavailable; try again later"); }
         }
         cands.sort((x, y) => (y.src.file_date || "").localeCompare(x.src.file_date || ""));
         const out = [];

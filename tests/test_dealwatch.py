@@ -124,3 +124,89 @@ def test_mcp_tools_registered():
     names = {t.name for t in asyncio.run(m.mcp.list_tools())}
     assert {"licensing_deal_terms", "snapshot_licensing_deals", "licensing_deal_changes_since"} <= names
 
+
+def test_search_bare_call_without_company_or_keyword(monkeypatch):
+    f = _fake(monkeypatch)
+    f.add("0001-26-000001", CYTK)
+    rows = c.search(f, recent_days=30, today_="2026-12-16")
+    assert [r["accession"] for r in rows] == ["0001-26-000001"]
+    assert rows[0]["company"] == "CYTOKINETICS INC"
+
+
+def test_search_retries_quoted_query_then_unquoted_fallback(monkeypatch):
+    f = _fake(monkeypatch)
+    f.add("0001-26-000001", CYTK)
+    calls = []
+
+    def flaky(q, ciks=None, forms=None, since=None, until=None, max_hits=None):
+        calls.append(q)
+        if q.startswith('"'):
+            raise RuntimeError("sec.gov HTTP 500")
+        return f.hits
+
+    f.fts = flaky
+    rows = c.search(f, recent_days=30, today_="2026-12-16")
+    assert [r["accession"] for r in rows] == ["0001-26-000001"]
+    assert any(q.startswith('"') for q in calls) and any(not q.startswith('"') and "license agreement" in q for q in calls)
+
+
+def test_search_uses_combined_fallback_when_every_phrase_fails(monkeypatch):
+    f = _fake(monkeypatch)
+    f.add("0001-26-000001", CYTK)
+    calls = []
+
+    def flaky(q, ciks=None, forms=None, since=None, until=None, max_hits=None):
+        calls.append(q)
+        if " OR " in q:
+            return f.hits
+        raise RuntimeError("sec.gov HTTP 500")
+
+    f.fts = flaky
+    rows = c.search(f, recent_days=30, today_="2026-12-16")
+    assert [r["accession"] for r in rows] == ["0001-26-000001"]
+    assert any(" OR " in q for q in calls)
+
+
+def test_search_raises_after_upstream_5xx_without_fallback_hits(monkeypatch):
+    f = _fake(monkeypatch)
+
+    def always_fail(q, ciks=None, forms=None, since=None, until=None, max_hits=None):
+        raise RuntimeError("sec.gov HTTP 500")
+
+    f.fts = always_fail
+    try:
+        c.search(f, recent_days=30, today_="2026-12-16")
+        raise AssertionError("expected upstream failure")
+    except RuntimeError as e:
+        assert "500" in str(e)
+
+
+def test_deal_client_retries_sec_5xx(monkeypatch):
+    from biowatch import http
+    from dealwatch.core import DealClient
+
+    monkeypatch.setattr(http.time, "sleep", lambda s: None)
+
+    class Resp:
+        def __init__(self, code, payload=None):
+            self.status_code, self.headers, self.url = code, {}, "https://efts.sec.gov/LATEST/search-index"
+            self._payload = payload or {"hits": {"hits": [], "total": {"value": 0}}}
+        def json(self): return self._payload
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                import requests
+                raise requests.HTTPError(f"{self.status_code}", response=self)
+
+    class Sess:
+        def __init__(self):
+            self.headers, self.n = {}, 0
+        def request(self, *a, **k):
+            self.n += 1
+            if self.n == 1:
+                return Resp(500)
+            return Resp(200, {"hits": {"hits": [{"_id": "x"}], "total": {"value": 1}}})
+
+    client = DealClient(min_interval=0, session=Sess())
+    hits = client.fts('"license agreement"', forms="8-K", since="2026-11-21", until="2026-12-21")
+    assert hits == [{"_id": "x"}] and client.s.n == 2
+

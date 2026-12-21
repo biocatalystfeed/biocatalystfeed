@@ -161,6 +161,17 @@ def _ticker(display: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _fts(client: DealClient, q: str, ciks: list[str] | None, since: str, until: str, max_hits: int) -> list[dict]:
+    """EDGAR full-text search with an unquoted fallback when the quoted phrase query fails upstream."""
+    try:
+        return list(client.fts(q, ciks=ciks, forms="8-K", since=since, until=until, max_hits=max_hits))
+    except Exception:
+        bare = q.replace('"', "")
+        if bare != q:
+            return list(client.fts(bare, ciks=ciks, forms="8-K", since=since, until=until, max_hits=max_hits))
+        raise
+
+
 def candidates(client: DealClient, since: str, until: str, company: str | None = None, max_hits: int = 300) -> list[dict]:
     seen, out = set(), []
     ciks = None
@@ -170,8 +181,10 @@ def candidates(client: DealClient, since: str, until: str, company: str | None =
         else:
             cik = client.ticker_cik(s)
             if cik: ciks = [cik]
-    for q in QUERIES:
-        for h in client.fts(q, ciks=ciks, forms="8-K", since=since, until=until, max_hits=max_hits):
+    searched, last = 0, None
+
+    def ingest(hits: list[dict]) -> None:
+        for h in hits:
             src = h.get("_source", {})
             adsh = src.get("adsh") or h.get("_id", "").split(":")[0]
             if adsh in seen: continue
@@ -180,6 +193,20 @@ def candidates(client: DealClient, since: str, until: str, company: str | None =
             sic = (src.get("sics") or [""])[0]
             if sic not in SIC_BIOPHARMA: continue
             out.append({"hit": h, "src": src, "adsh": adsh, "sic": sic})
+
+    # Bare searches (no company/keyword) run every deal phrase. Keep going if one phrase fails after retry/fallback.
+    for q in QUERIES:
+        try:
+            ingest(_fts(client, q, ciks, since, until, max_hits)); searched += 1
+        except Exception as e:
+            last = e
+    if not searched:
+        try:
+            ingest(_fts(client, " OR ".join(QUERIES), ciks, since, until, max_hits)); searched += 1
+        except Exception as e:
+            last = e
+    if not searched and last:
+        raise last
     if company and not ciks:
         c = company.lower()
         out = [o for o in out if c in " ".join(o["src"].get("display_names") or []).lower()]
