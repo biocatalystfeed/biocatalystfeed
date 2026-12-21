@@ -1,12 +1,13 @@
 # BioCatalystFeed Hosted Services: Terms of Service
 
-_Effective: 2026-10-21_
+_Effective: 2026-12-21_
 
 These terms cover the hosted BioCatalystFeed services operated by the BioCatalystFeed project ("BioCatalystFeed",
 "we", "us"): the public hosted MCP endpoint (Cloudflare Workers, `/mcp`) and BioCatalystFeed listings on third-party
 marketplaces such as Apify (together, "the Service"). The software is licensed separately (Business Source License 1.1 for
 0.4.0 and later; Apache-2.0 for 0.3.6 and earlier); these terms do not restrict your rights under those licences. If you run the software yourself, only the
-licence and the data sources' own terms apply.
+licence and the data sources' own terms apply. These terms also do not restrict anyone from accessing the upstream public
+data sources directly.
 
 By using the Service you agree to these terms. If you do not agree, do not use the Service.
 
@@ -33,6 +34,14 @@ requests over the limit get HTTP 429). We may change limits at any time. Don't: 
 by rotating IP addresses); overload, scan, or attack the Service; resell or redistribute raw Service output as a
 competing data feed; or use the Service to break any data source's terms or infringe third-party rights in records
 (for example preprint licences). We may block traffic that does any of these.
+
+Don't use the hosted Service to develop, build, or train a similar or competing product or service. Don't copy elements of
+the Service, or create derivative works of the hosted Service or its structured outputs. Don't reverse-engineer or decompile
+the hosted Service, or try to access non-public endpoints or APIs of the hosted Service. Don't externally publish benchmarks
+or performance comparisons about the hosted Service without our prior written permission. These restrictions apply to the
+hosted Service. They do not restrict rights granted separately under the software's Business Source License 1.1 or Apache-2.0
+licence, and they do not restrict anyone from accessing the upstream public data sources directly. We may block traffic that
+does any of these.
 
 ## 5. Data-source terms and attribution
 Data comes from third parties under their own terms, which also apply to you, including:
