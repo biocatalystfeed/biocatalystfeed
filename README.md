@@ -172,18 +172,26 @@ and per-source terms are in [`docs/DEVELOPER-NOTES.md`](docs/DEVELOPER-NOTES.md)
 ## Hosted MCP endpoint (free)
 A free, read-only, rate-limited MCP endpoint (Streamable HTTP, no account) runs on Cloudflare Workers:
 
-    https://bcf-mcp.lively-recipe-5a12.workers.dev/mcp
+    https://mcp.biocat.ai/mcp
 
 ```json
-{"mcpServers": {"biocatalystfeed-hosted": {"type": "http", "url": "https://bcf-mcp.lively-recipe-5a12.workers.dev/mcp"}}}
+{"mcpServers": {"biocatalystfeed-hosted": {"type": "http", "url": "https://mcp.biocat.ai/mcp"}}}
 ```
-It offers 12 tools (`search_trials`, `get_trial`, `fda_approvals`, `search_papers`, `fda_complete_response_letters`,
-`fda_decisions`, `readout_calendar`, `trials_at_risk`, `fda_adcom_meetings`, and the hosted-only **`paper_retraction_check`**,
-**`condition_landscape`** and **`condition_momentum`**), all with provenance fields, plus a cached
-public `GET /calendar.json` (90-day readout calendar, refreshed every 6 h; feeds biocat.ai/calendar) over ClinicalTrials.gov, openFDA, PubMed, SEC EDGAR and the Federal Register. **Free tier:** 200 tool calls per IP per UTC day (resets at 00:00 UTC) and 30 requests/minute. `initialize` and `tools/list` don't count. Over the limit you get HTTP 429 with JSON-RPC error `-32002`, `Retry-After` and `x-daily-*` headers. `/calendar.json` is unmetered. API keys for higher limits are planned but not yet available. **Self-hosting is free and unlimited:** `pip install biocatalystfeed`.
+It offers **28 tools**, all with provenance fields (`source_url`, `verified_as_of`, `verify_hash`):
+`search_trials`, `get_trial`, `sponsor_pipeline`, `company_profile`, `fda_approvals`, `search_papers`,
+`fda_complete_response_letters`, `fda_decisions`, `readout_calendar`, `trials_at_risk`, `fda_adcom_meetings`,
+`orange_book_protections`, `orange_book_loe`, `purple_book_products`, `purple_book_exclusivity`,
+`purple_book_biosimilar_landscape`, `orphan_designations`, `orphan_exclusivity`, `ema_medicines`,
+`ema_indication_extensions`, `health_canada_notices`, `health_canada_submissions`, `rems_programs`,
+`fda_drug_recalls`, `licensing_deal_terms`, and the hosted-only **`paper_retraction_check`**,
+**`condition_landscape`** and **`condition_momentum`**. `cash_runway` stays off the hosted endpoint.
+A cached public `GET /calendar.json` (90-day readout calendar, refreshed every 6 h; feeds biocat.ai/calendar) is also served.
+**Free tier:** 200 tool calls per IP per UTC day (resets at 00:00 UTC) and 30 requests/minute. `initialize` and `tools/list` don't count. Over the limit you get HTTP 429 with JSON-RPC error `-32002`, `Retry-After` and `x-daily-*` headers. `/calendar.json` is unmetered. API keys for higher limits are planned but not yet available. **Self-hosting is free and unlimited:** `pip install biocatalystfeed`.
+Orange Book lookups on the hosted endpoint use the openFDA Orange Book JSON API and need at least one filter.
+Health Canada Notices of Compliance use a published snapshot (`https://biocat.ai/data/hosted/hc-noc.json`) because the live NOC tables are about 49 MB and do not fit Worker memory. Purple Book, orphan designations, and EMA tools try a hosted snapshot first, then the live source.
 **Retraction warning (hosted only, free):** `paper_retraction_check` takes up to 50 PMIDs or DOIs and reports, per paper, whether it is retracted, partially retracted, under an expression of concern or corrected, with links to each notice, the first notice date and how many sources agree (PubMed, Crossref including Retraction Watch records, OpenAlex). An OpenAlex-only signal is shown as `possible_retraction` with no warning. `none_found` means no notice was found, not that a paper is sound. One call counts as one tool call toward the free daily limit. Informational only; not medical or investment advice. Data: PubMed/MEDLINE (U.S. National Library of Medicine), Crossref metadata including the Retraction Watch Database (The Center for Scientific Integrity, openly available via Crossref), OpenAlex (CC0). This tool is not part of the source-available package.
 **Landscape reports (hosted only, free):** `condition_landscape` lists every sponsor with active trials in a condition, by phase (with ticker matching), the phase distribution, new-entrant sponsors, newly posted trials, upcoming primary completions and recently stopped trials; `condition_momentum` compares up to 8 disease areas by new trials, active Phase 3 and stops (documented formula). ClinicalTrials.gov registry counts only; not a forecast and not investment advice. Not part of the source-available package.
-Watches, change history and the other sources need the local install above. No request logs are kept; see
+Watches, change history, `cash_runway`, and the remaining stdio-only sources need the local install above. No request logs are kept; see
 [`TERMS.md`](TERMS.md) and [`PRIVACY.md`](PRIVACY.md). Source: [`worker/`](worker/).
 
 ## Contributing / Testing
