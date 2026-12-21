@@ -73,6 +73,13 @@ PARAMS: dict[str, str] = {
     "ticker_only": "If true, keep only trials whose sponsor was matched to a stock ticker (see ticker_confidence).",
     "lookback_days": "Days back to look for newly stopped trials and passed primary completion dates (default 180).",
     "flags": "Keep only trials with any of these risk flags: stopped, overdue, stale_overdue, delayed, enrollment_shortfall, enrollment_cut.",
+    "query": "Drug name, brand, development code, synonym, RxCUI, or Open Targets ID (e.g. 'semaglutide', 'Ozempic', 'CHEMBL2108724').",
+    "target": "Gene symbol, target name, or Ensembl gene ID (e.g. 'GLP1R', 'PCSK9', 'ENSG00000112164').",
+    "min_phase": "Keep programs at or above this clinical stage: PHASE1, PHASE2, PHASE3, PHASE4, or APPROVAL (also 1-4).",
+    "modality": "Keep programs whose Open Targets drug type contains this text (e.g. 'Antibody', 'Small molecule', 'Protein').",
+    "limit": "Maximum programs to return (capped server-side).",
+    "max_trials": "Maximum ClinicalTrials.gov trials to attach (capped server-side).",
+    "max_indications": "Maximum lead indications to return, highest clinical stage first.",
 }
 
 TOOL_PARAMS: dict[str, dict[str, str]] = {
@@ -224,6 +231,11 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
                          "upcoming_days": "Readouts from today to today+N days (default 90 when since/until are omitted; 0-1095)."},
     "trials_at_risk": {"sponsor": "Lead sponsor name or ticker (alias-resolved).",
                        "phases": "Phases to keep (default ['PHASE2','PHASE3']); ['any'] for all."},
+    "drug_program_lookup": {"query": PARAMS["query"], "max_trials": "Maximum active or upcoming ClinicalTrials.gov trials to attach (1-25, default 10).",
+                            "max_indications": PARAMS["max_indications"]},
+    "programs_by_target": {"target": PARAMS["target"], "min_phase": PARAMS["min_phase"], "modality": PARAMS["modality"],
+                           "limit": "Maximum programs to return (1-25, default 15).",
+                           "max_trials": "Maximum active ClinicalTrials.gov trials to attach per program (0-5, default 3)."},
     "get_grant": {"ids": "NIH RePORTER IDs, up to 50: application ids ('11304574'), full project numbers ('5R01CA200994-11') or core project numbers ('R01CA200994', all years)."},
     "get_paper": {"ids": "Paper IDs, up to 50: PMIDs ('35658024'), DOIs ('10.1056/NEJMoa2206038' or https://doi.org/...), PMCIDs ('PMC1234567') or Europe PMC preprint ids ('PPR123456')."},
     "changes_feed": {"since": f"Only changes detected on or after this date ({_DATE})."},

@@ -107,7 +107,7 @@ The old commands (`trialwatch`, `fdawatch`, `grantwatch`, `paperwatch`, `secwatc
 (or point `command` at an installed `biocatalystfeed-mcp`). Listed in the official MCP Registry as
 `io.github.biocatalystfeed/biocatalystfeed`.
 Tools include `search_trials`, `sponsor_pipeline`, `fda_approvals`, `company_profile`, `search_grants`,
-`search_papers`, `sec_pdufa_mentions`, `ema_medicines`, `fda_adcom_meetings`, `fda_complete_response_letters`, `fda_decisions` (FDA decision calendar), `rems_programs` (FDA REMS), `fda_drug_recalls` (FDA drug recalls), ``cash_runway`` (cash runway estimate from SEC XBRL), `licensing_deal_terms` (licensing deal terms from 8-K Item 1.01), `readout_calendar` (trial readout calendar), `trials_at_risk`, `snapshot_*` (incl. `snapshot_fda_decisions`, `snapshot_readouts`) / `*_changes_since`, `list_watches` (which watches exist in the local DB, 0.4.2), `purple_book_products` / `purple_book_exclusivity` / `purple_book_biosimilar_landscape` (FDA Purple Book), `orphan_designations` / `orphan_exclusivity` (FDA orphan designations), `ema_indication_extensions` (EU extensions of indication), `health_canada_submissions` (Health Canada submissions under review and outcomes), `get_paper` / `get_grant` (lookup by ID), and `changes_feed` (RSS / JSON Feed / Markdown / HTML). 69 stdio tools.
+`search_papers`, `sec_pdufa_mentions`, `ema_medicines`, `fda_adcom_meetings`, `fda_complete_response_letters`, `fda_decisions` (FDA decision calendar), `rems_programs` (FDA REMS), `fda_drug_recalls` (FDA drug recalls), ``cash_runway`` (cash runway estimate from SEC XBRL), `licensing_deal_terms` (licensing deal terms from 8-K Item 1.01), `readout_calendar` (trial readout calendar), `trials_at_risk`, `snapshot_*` (incl. `snapshot_fda_decisions`, `snapshot_readouts`) / `*_changes_since`, `list_watches` (which watches exist in the local DB, 0.4.2), `purple_book_products` / `purple_book_exclusivity` / `purple_book_biosimilar_landscape` (FDA Purple Book), `orphan_designations` / `orphan_exclusivity` (FDA orphan designations), `ema_indication_extensions` (EU extensions of indication), `health_canada_submissions` (Health Canada submissions under review and outcomes), `get_paper` / `get_grant` (lookup by ID), `drug_program_lookup` / `programs_by_target` (canonical drug programs from Open Targets, RxNorm, NCI Thesaurus and ClinicalTrials.gov), and `changes_feed` (RSS / JSON Feed / Markdown / HTML). 71 stdio tools.
 
 **Provenance on every record (0.3.6).** Every record returned by every MCP tool (stdio and hosted), and by `bcf readouts`
 / `bcf fda-decisions` / `bcf trials search`, carries `verified_as_of` (UTC), `source_url` (the official record or API URL),
@@ -177,14 +177,15 @@ A free, read-only, rate-limited MCP endpoint (Streamable HTTP, no account) runs 
 ```json
 {"mcpServers": {"biocatalystfeed-hosted": {"type": "http", "url": "https://mcp.biocat.ai/mcp"}}}
 ```
-It offers **28 tools**, all with provenance fields (`source_url`, `verified_as_of`, `verify_hash`):
+It offers **30 tools**, all with provenance fields (`source_url`, `verified_as_of`, `verify_hash`):
 `search_trials`, `get_trial`, `sponsor_pipeline`, `company_profile`, `fda_approvals`, `search_papers`,
 `fda_complete_response_letters`, `fda_decisions`, `readout_calendar`, `trials_at_risk`, `fda_adcom_meetings`,
 `orange_book_protections`, `orange_book_loe`, `purple_book_products`, `purple_book_exclusivity`,
 `purple_book_biosimilar_landscape`, `orphan_designations`, `orphan_exclusivity`, `ema_medicines`,
 `ema_indication_extensions`, `health_canada_notices`, `health_canada_submissions`, `rems_programs`,
-`fda_drug_recalls`, `licensing_deal_terms`, and the hosted-only **`paper_retraction_check`**,
+`fda_drug_recalls`, `licensing_deal_terms`, `drug_program_lookup`, `programs_by_target`, and the hosted-only **`paper_retraction_check`**,
 **`condition_landscape`** and **`condition_momentum`**. `cash_runway` stays off the hosted endpoint.
+`drug_program_lookup` resolves a drug name, brand, code or synonym to a canonical program record (Open Targets CC0, RxNorm, NCI Thesaurus, ClinicalTrials.gov). `programs_by_target` lists known programs for a gene symbol, target name or Ensembl ID, with optional min phase, modality and limit. Annotation and registry data only; not medical or investment advice.
 A cached public `GET /calendar.json` (90-day readout calendar, refreshed every 6 h; feeds biocat.ai/calendar) is also served.
 **Free tier:** 200 tool calls per IP per UTC day (resets at 00:00 UTC) and 30 requests/minute. `initialize` and `tools/list` don't count. Over the limit you get HTTP 429 with JSON-RPC error `-32002`, `Retry-After` and `x-daily-*` headers. `/calendar.json` is unmetered. API keys for higher limits are planned but not yet available. **Self-hosting is free and unlimited:** `pip install biocatalystfeed`.
 Orange Book lookups on the hosted endpoint use the openFDA Orange Book JSON API and need at least one filter.

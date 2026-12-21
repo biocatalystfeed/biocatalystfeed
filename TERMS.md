@@ -13,7 +13,8 @@ By using the Service you agree to these terms. If you do not agree, do not use t
 ## 1. What the Service is
 The Service retrieves public data and returns it to you in a structured form. The hosted MCP endpoint offers a
 read-only subset of tools that query ClinicalTrials.gov, openFDA (including Orange Book JSON), FDA Purple Book and
-orphan designations, PubMed, the Federal Register, EMA, Health Canada, NIH RePORTER, and SEC EDGAR. The full software
+orphan designations, PubMed, the Federal Register, EMA, Health Canada, NIH RePORTER, SEC EDGAR, the Open Targets
+Platform, RxNorm, and NCI Thesaurus. The full software
 and marketplace versions also include watches, change history, and `cash_runway`. We don't create the underlying data,
 and we are not affiliated with or endorsed by any of these sources.
 
@@ -40,6 +41,9 @@ Data comes from third parties under their own terms, which also apply to you, in
   clinical or production use.
 - **PubMed / NCBI**: citation metadata; abstracts may be under publisher copyright.
 - **Federal Register** (Office of the Federal Register, NARA): U.S. government works.
+- **Open Targets Platform** GraphQL API: Platform data marked CC0 1.0. Open Targets does not endorse BioCatalystFeed.
+- **RxNorm / RxNav** (U.S. National Library of Medicine): public-domain NLM terminology.
+- **NCI Thesaurus** EVS REST API (National Cancer Institute): public-domain NCI terminology.
 - **European Medicines Agency**: "Source: European Medicines Agency (EMA), https://www.ema.europa.eu." Reproduced under
   EMA's copyright and limited reproduction notice; reuse requires acknowledging EMA as the source. EMA does not endorse
   BioCatalystFeed.
