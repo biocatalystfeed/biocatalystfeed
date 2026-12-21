@@ -65,6 +65,9 @@ Data sources and attributions
   to resolve drug, brand and ingredient names to RxCUIs.
 - NCI Thesaurus, National Cancer Institute, via the EVS REST API (https://api-evsrest.nci.nih.gov). Public-domain NCI
   terminology used for drug synonym and code resolution. Definitions are not copied into tool output.
+- U.S. FDA CDRH Premarket Approval (PMA) database (Class III devices and companion diagnostics), via openFDA
+  (https://open.fda.gov/apis/device/pma/). Public domain / CC0 (https://open.fda.gov/license/). openFDA results are
+  unvalidated; do not rely on them for medical decisions.
 - SEC EDGAR, U.S. Securities and Exchange Commission. Public filing data accessed under the SEC fair-access policy,
   including XBRL financial data from the data.sec.gov companyconcept API (cash runway estimates are our own arithmetic
   on reported figures, not SEC data and not investment advice). Licensing deal terms (dealwatch) are our own

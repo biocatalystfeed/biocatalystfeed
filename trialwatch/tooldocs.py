@@ -200,6 +200,24 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
                              "max_records": "Maximum deals returned (1-100, default 25).", "max_docs": "Maximum 8-K documents downloaded (1-80, default 40)."},
     "snapshot_licensing_deals": {"name": "Watch name (e.g. 'biotech-licensing').", "company": "Issuer ticker, SEC CIK or name (optional).",
                                  "partner": "Counterparty name substring (optional).", "keyword": "Word or phrase filter (optional).", "days": "Lookback in days (default 90)."},
+    "fda_device_pma": {"applicant": "Applicant / company names, OR'd (e.g. 'Foundation Medicine', 'Edwards Lifesciences').",
+                       "device": "Trade name, generic name or approval statement terms, OR'd (e.g. 'Oncomine', 'companion diagnostic').",
+                       "pma_number": "PMA numbers, OR'd (e.g. 'P260014', 'P190032S031').",
+                       "committee": "Advisory committee codes or names, OR'd (e.g. 'PA', 'Pathology', 'Cardiovascular').",
+                       "decision_code": "Decision codes, OR'd (e.g. 'APPR', 'DENY', 'WTDR').",
+                       "supplement_type": "Exact supplement tracks, OR'd (e.g. 'Panel Track').",
+                       "originals_only": "If true, only original PMAs (exclude supplements).",
+                       "include_all_supplements": "If true, include all supplement tracks (default: original PMAs + Panel-Track supplements).",
+                       "expedited_only": "If true, only expedited / breakthrough review PMAs.",
+                       "date_by": "'decision' (FDA decision date, default) or 'received' (date received).",
+                       "recent_days": "PMAs decided in the last N days."},
+    "snapshot_fda_device_pma": {"applicant": "Applicant / company names, OR'd.", "device": "Device / trade name terms, OR'd.",
+                                "pma_number": "PMA numbers, OR'd.", "committee": "Advisory committee codes or names, OR'd.",
+                                "decision_code": "Decision codes, OR'd (e.g. 'APPR').",
+                                "originals_only": "If true, only original PMAs.",
+                                "include_all_supplements": "If true, include all supplement tracks.",
+                                "expedited_only": "If true, only expedited / breakthrough review PMAs.",
+                                "recent_days": "Snapshot PMAs decided in the last N days (default 365)."},
     "snapshot_recalls": {"firm": "Recalling firm or labeler names, OR'd.", "drug": "Brand, generic or substance names, OR'd.",
                          "application": "NDA / ANDA / BLA numbers, OR'd.", "classification": "Classes: 'Class I', 'Class II', 'Class III' (or 1 / 2 / 3).",
                          "rx_only": "If true, only human prescription drugs.",
@@ -241,7 +259,7 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
     "changes_feed": {"since": f"Only changes detected on or after this date ({_DATE})."},
 }
 for _t in ("trial_changes_since", "fda_changes_since", "grant_changes_since", "paper_changes_since", "ema_changes_since",
-           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "health_canada_submission_changes_since", "rems_changes_since", "recall_changes_since", "cash_runway_changes_since", "licensing_deal_changes_since", "fda_decision_changes_since", "readout_changes_since"):
+           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "health_canada_submission_changes_since", "rems_changes_since", "recall_changes_since", "fda_device_pma_changes_since", "cash_runway_changes_since", "licensing_deal_changes_since", "fda_decision_changes_since", "readout_changes_since"):
     TOOL_PARAMS.setdefault(_t, {})["since"] = f"Only changes detected on or after this date ({_DATE})."
 
 TOOL_PARAMS["snapshot_readouts"] = {k: v for k, v in TOOL_PARAMS["readout_calendar"].items() if k not in ("since", "until")}

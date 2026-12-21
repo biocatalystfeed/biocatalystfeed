@@ -41,10 +41,11 @@ emavarwatch = "emavarwatch.cli:main"
 hcsurwatch = "hcsurwatch.cli:main"
 remswatch = "remswatch.cli:main"
 recallwatch = "recallwatch.cli:main"
+pmawatch = "pmawatch.cli:main"
 runwaywatch = "runwaywatch.cli:main"
 dealwatch = "dealwatch.cli:main"
 decisionwatch = "decisionwatch.cli:main"
 readoutwatch = "readoutwatch.cli:main"
 trialwatch-mcp = "trialwatch.mcp_server:main"
 [tool.setuptools]
-packages = ["biocatalystfeed", "trialwatch", "fdawatch", "biowatch", "grantwatch", "paperwatch", "secwatch", "emawatch", "adcomwatch", "crlwatch", "obwatch", "hcwatch", "pbwatch", "odwatch", "emavarwatch", "hcsurwatch", "remswatch", "recallwatch", "runwaywatch", "dealwatch", "decisionwatch", "readoutwatch"]
+packages = ["biocatalystfeed", "trialwatch", "fdawatch", "biowatch", "grantwatch", "paperwatch", "secwatch", "emawatch", "adcomwatch", "crlwatch", "obwatch", "hcwatch", "pbwatch", "odwatch", "emavarwatch", "hcsurwatch", "remswatch", "recallwatch", "pmawatch", "runwaywatch", "dealwatch", "decisionwatch", "readoutwatch"]

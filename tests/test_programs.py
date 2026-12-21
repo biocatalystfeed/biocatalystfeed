@@ -202,7 +202,7 @@ def test_mcp_tools_registered_with_descriptions():
     from trialwatch import mcp_server as m
     tools = {t.name: t for t in asyncio.run(m.mcp.list_tools())}
     assert {"drug_program_lookup", "programs_by_target"} <= set(tools)
-    assert len(tools) == 71
+    assert len(tools) == 74
     for name in ("drug_program_lookup", "programs_by_target"):
         sch = getattr(tools[name], "input_schema", None) or tools[name].inputSchema
         assert all(v.get("description") for v in sch["properties"].values()), name

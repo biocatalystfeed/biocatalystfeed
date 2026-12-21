@@ -709,6 +709,62 @@ def recall_changes_since(since: str, watch: str | None = None) -> list[dict]:
 
 
 @_tool("read")
+def fda_device_pma(applicant: list[str] | None = None, device: list[str] | None = None,
+                   pma_number: list[str] | None = None, committee: list[str] | None = None,
+                   decision_code: list[str] | None = None, supplement_type: list[str] | None = None,
+                   keyword: str | None = None, since: str | None = None, until: str | None = None,
+                   recent_days: int | None = None, date_by: str = "decision",
+                   originals_only: bool = False, include_all_supplements: bool = False,
+                   expedited_only: bool = False, exclude: list[str] | None = None,
+                   max_results: int = 50) -> list[dict]:
+    """FDA Class III medical device and companion diagnostic (CDx) Premarket Approvals (PMAs) from openFDA, newest first.
+    By default returns original PMAs (new Class III device / CDx approvals, e.g. Oncomine Dx Express, PGDx elio CDx,
+    Freenome SimpleScreen CRC) and Panel-Track supplements (major new indications), skipping high-volume 30-Day Notices
+    unless include_all_supplements=True or supplement_type is specified. Each record carries pma_number, supplement_number,
+    is_original, applicant, trade_name, generic_name, advisory_committee_description, decision_date, decision_code,
+    expedited_review, ao_statement (approval order summary) and the official FDA CDRH PMA URL. Data: FDA CDRH via openFDA
+    (public domain / CC0); results are unvalidated."""
+    from pmawatch.core import search
+    from fdawatch.client import OpenFDAClient
+    return search(OpenFDAClient(), applicant=applicant, device=device, pma_number=pma_number, committee=committee,
+                  decision_code=decision_code, supplement_type=supplement_type, keyword=keyword, since=since,
+                  until=until, recent_days=None if recent_days is None else _clamp(recent_days, 16000, 0),
+                  date_by=date_by, originals_only=originals_only, include_all_supplements=include_all_supplements,
+                  expedited_only=expedited_only, exclude=exclude, max_records=_clamp(max_results, 500))
+
+
+@_tool("snapshot")
+def snapshot_fda_device_pma(name: str, applicant: list[str] | None = None, device: list[str] | None = None,
+                            pma_number: list[str] | None = None, committee: list[str] | None = None,
+                            decision_code: list[str] | None = None, originals_only: bool = False,
+                            include_all_supplements: bool = False, expedited_only: bool = False,
+                            recent_days: int | None = None) -> dict:
+    """Snapshot FDA device PMAs (default: original PMAs + Panel-Track supplements decided in the last 365 days) into
+    the local DB; returns new PMAs (new_pma) and decision-code / date / supplement-type / expedited-review changes since
+    the previous snapshot. Data: FDA CDRH via openFDA (public domain / CC0). Network call + local write: stores a new run
+    under `name` in the local DB (BIOCATALYSTFEED_DB) and returns {run_id, baseline, records, changes, changes_detail};
+    the first call for a name is a baseline with no changes. Use fda_device_pma for one-off lookups (no write) and
+    fda_device_pma_changes_since to re-read stored changes later."""
+    from pmawatch.core import run_watch, store
+    from fdawatch.client import OpenFDAClient
+    return run_watch(OpenFDAClient(), store(_db), name, applicant=applicant, device=device, pma_number=pma_number,
+                     committee=committee, decision_code=decision_code, originals_only=originals_only,
+                     include_all_supplements=include_all_supplements, expedited_only=expedited_only,
+                     recent_days=365 if recent_days is None else _clamp(recent_days, 16000, 1))
+
+
+@_tool("local")
+def fda_device_pma_changes_since(since: str, watch: str | None = None) -> list[dict]:
+    """Detected FDA device PMA changes (new_pma, decision_code_change, decision_date_change, supplement_type_change,
+    expedited_review_change, trade_name_change) since an ISO date. Reads the local snapshot DB only (no network call);
+    changes exist only after snapshot_fda_device_pma has run at least twice for a watch. Returns a list of change records
+    {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no changes
+    were stored since that date. Create or refresh the watch with snapshot_fda_device_pma."""
+    from pmawatch.core import store
+    return store(_db).changes(watch=watch, since=since)
+
+
+@_tool("read")
 def cash_runway(company: list[str], max_quarters: int = 4) -> list[dict]:
     """Company cash runway ESTIMATE from SEC EDGAR XBRL financial data, one record per company (ticker, CIK or name):
     cash and cash equivalents and short-term investments at the latest reported balance-sheet date, the last up-to-4
