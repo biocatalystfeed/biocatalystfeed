@@ -56,7 +56,7 @@ const toolUnits = (b) => (Array.isArray(b) ? b.slice(0, 10) : [b]).filter(m => m
 const UPGRADE = "Higher limits via API keys are coming; contact contact@biocat.ai, or self-host for free: pip install biocatalystfeed";
 
 const PROTOCOL = "2025-06-18";
-const UA = "BioCatalystFeed-hosted/0.4.12 (+https://github.com/biocatalystfeed/biocatalystfeed; contact@biocat.ai)";
+const UA = "BioCatalystFeed-hosted/0.4.13 (+https://github.com/biocatalystfeed/biocatalystfeed; contact@biocat.ai)";
 const SEC_UA = "BioCatalystFeed contact@biocat.ai"; // SEC fair-access policy: "Company Name email" format
 const clamp = (n, hi, d) => Math.max(1, Math.min(Number.isFinite(+n) ? Math.floor(+n) : d, hi));
 
@@ -567,7 +567,7 @@ async function handleRpc(msg) {
   switch (method) {
     case "initialize":
       return { jsonrpc: "2.0", id, result: { protocolVersion: PROTOCOL, capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "biocatalystfeed-hosted", version: "0.4.12" },
+        serverInfo: { name: "biocatalystfeed-hosted", version: "0.4.13" },
         instructions: "Read-only public biotech data. Not investment, legal or medical advice. Every record carries verified_as_of, verify_hash, source_url and ticker_confidence. Sources: ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, PubMed, Europe PMC, Federal Register, EMA, Health Canada, SEC EDGAR, Open Targets, RxNorm, NCI Thesaurus. cash_runway is not offered on this hosted endpoint." } };
     case "ping": return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
