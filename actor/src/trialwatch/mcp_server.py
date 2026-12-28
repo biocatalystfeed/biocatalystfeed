@@ -765,6 +765,56 @@ def fda_device_pma_changes_since(since: str, watch: str | None = None) -> list[d
 
 
 @_tool("read")
+def has_smr_asmr(product: list[str] | None = None, dossier: list[str] | None = None, asmr: list[str] | None = None,
+                added_value_only: bool = False, smr: list[str] | None = None, insufficient_only: bool = False,
+                motif: list[str] | None = None, keyword: str | None = None, since: str | None = None,
+                until: str | None = None, recent_days: int | None = None, exclude: list[str] | None = None,
+                max_results: int = 50) -> list[dict]:
+    """French HAS (Haute Autorite de sante) Transparency Commission drug evaluations, newest opinion first: the SMR
+    (medical benefit: Important, Modere, Faible, Insuffisant = unfavourable to reimbursement) and ASMR (added clinical
+    value vs existing treatments: I major, II important, III moderate, IV minor, V none) ratings that drive French
+    reimbursement and price negotiation, e.g. Braftovi ASMR III, Yeytuo (lenacapavir) ASMR IV, Myqorzo ASMR III in 2026.
+    One record per HAS dossier: dossier, motif (request type, e.g. Inscription, Extension d'indication), opinion_date,
+    products, asmr / best_asmr / added_value, smr / smr_insufficient, the French rating labels, t0 (complete dossier
+    received), ceps_sent, and the link to the full opinion. HAS publishes no company field; text is French. An HAS
+    opinion is a reimbursement / pricing assessment, not a marketing authorisation. Data: HAS "Evaluation des
+    medicaments" CSV files on data.gouv.fr, reusable under the French CRPA with source and update date (carried on
+    every record)."""
+    from haswatch.core import HasClient, search
+    return search(HasClient(), product=product, dossier=dossier, asmr=asmr, added_value_only=added_value_only, smr=smr,
+                  insufficient_only=insufficient_only, motif=motif, keyword=keyword, since=since, until=until,
+                  recent_days=None if recent_days is None else _clamp(recent_days, 16000, 0),
+                  exclude=exclude, max_records=_clamp(max_results, 500))
+
+
+@_tool("snapshot")
+def snapshot_has_smr_asmr(name: str, product: list[str] | None = None, asmr: list[str] | None = None,
+                         added_value_only: bool = False, insufficient_only: bool = False, motif: list[str] | None = None,
+                         recent_days: int | None = None) -> dict:
+    """Snapshot French HAS SMR / ASMR opinions (default: opinions of the last 365 days) into the local DB; returns new
+    opinions (new_has_opinion) and ASMR / SMR rating, opinion-date, request-type or CEPS-transmission changes since the
+    previous snapshot. Data: HAS via data.gouv.fr (CRPA reuse, source and update date on every record). Network call +
+    local write: stores a new run under `name` in the local DB (BIOCATALYSTFEED_DB) and returns {run_id, baseline,
+    records, changes, changes_detail}; the first call for a name is a baseline with no changes. Use has_smr_asmr for
+    one-off lookups (no write) and has_smr_asmr_changes_since to re-read stored changes later."""
+    from haswatch.core import HasClient, run_watch, store
+    return run_watch(HasClient(), store(_db), name, product=product, asmr=asmr, added_value_only=added_value_only,
+                     insufficient_only=insufficient_only, motif=motif,
+                     recent_days=365 if recent_days is None else _clamp(recent_days, 16000, 1))
+
+
+@_tool("local")
+def has_smr_asmr_changes_since(since: str, watch: str | None = None) -> list[dict]:
+    """Detected French HAS evaluation changes (new_has_opinion, asmr_change, smr_change, opinion_date_change,
+    motif_change, ceps_sent_change, products_change) since an ISO date. Reads the local snapshot DB only (no network
+    call); changes exist only after snapshot_has_smr_asmr has run at least twice for a watch. Returns a list of change
+    records {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no
+    changes were stored since that date. Create or refresh the watch with snapshot_has_smr_asmr."""
+    from haswatch.core import store
+    return store(_db).changes(watch=watch, since=since)
+
+
+@_tool("read")
 def cash_runway(company: list[str], max_quarters: int = 4) -> list[dict]:
     """Company cash runway ESTIMATE from SEC EDGAR XBRL financial data, one record per company (ticker, CIK or name):
     cash and cash equivalents and short-term investments at the latest reported balance-sheet date, the last up-to-4

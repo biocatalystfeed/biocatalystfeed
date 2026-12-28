@@ -68,6 +68,10 @@ Data sources and attributions
 - U.S. FDA CDRH Premarket Approval (PMA) database (Class III devices and companion diagnostics), via openFDA
   (https://open.fda.gov/apis/device/pma/). Public domain / CC0 (https://open.fda.gov/license/). openFDA results are
   unvalidated; do not rely on them for medical decisions.
+- Haute Autorité de santé (HAS), "Évaluation des médicaments" (Transparency Commission SMR / ASMR opinions), via data.gouv.fr
+  (https://www.data.gouv.fr/datasets/evaluation-des-medicaments). Source: Haute Autorité de santé, data updated 2026-12-18.
+  Reused under the French Code des relations entre le public et l'administration (articles L321-1 et seq.) as stated in the HAS
+  legal notice (https://www.has-sante.fr/jcms/c_518191/fr/mentions-legales); HAS text is not altered. HAS does not endorse this product.
 - SEC EDGAR, U.S. Securities and Exchange Commission. Public filing data accessed under the SEC fair-access policy,
   including XBRL financial data from the data.sec.gov companyconcept API (cash runway estimates are our own arithmetic
   on reported figures, not SEC data and not investment advice). Licensing deal terms (dealwatch) are our own

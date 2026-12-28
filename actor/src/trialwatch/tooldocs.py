@@ -218,6 +218,19 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
                                 "include_all_supplements": "If true, include all supplement tracks.",
                                 "expedited_only": "If true, only expedited / breakthrough review PMAs.",
                                 "recent_days": "Snapshot PMAs decided in the last N days (default 365)."},
+    "has_smr_asmr": {"product": "Product names or INNs, OR'd, matched in product names and opinion text (e.g. 'YEYTUO', 'lenacapavir').",
+                    "dossier": "HAS dossier codes, OR'd (e.g. 'CT-21874').",
+                    "asmr": "ASMR levels to keep, OR'd: 'I', 'II', 'III', 'IV', 'V'.",
+                    "added_value_only": "If true, only opinions whose best ASMR is I-IV (added clinical value).",
+                    "smr": "SMR values, OR'd (e.g. 'Important', 'Insuffisant').",
+                    "insufficient_only": "If true, only opinions with at least one SMR Insuffisant (unfavourable to reimbursement).",
+                    "motif": "Request types, OR'd (e.g. 'Inscription', 'Extension').",
+                    "recent_days": "Opinions dated in the last N days."},
+    "snapshot_has_smr_asmr": {"product": "Product names or INNs, OR'd.", "asmr": "ASMR levels to keep, OR'd ('I'-'V').",
+                              "added_value_only": "If true, only opinions whose best ASMR is I-IV.",
+                              "insufficient_only": "If true, only opinions with at least one SMR Insuffisant.",
+                              "motif": "Request types, OR'd (e.g. 'Inscription', 'Extension').",
+                              "recent_days": "Snapshot opinions dated in the last N days (default 365)."},
     "snapshot_recalls": {"firm": "Recalling firm or labeler names, OR'd.", "drug": "Brand, generic or substance names, OR'd.",
                          "application": "NDA / ANDA / BLA numbers, OR'd.", "classification": "Classes: 'Class I', 'Class II', 'Class III' (or 1 / 2 / 3).",
                          "rx_only": "If true, only human prescription drugs.",
@@ -259,7 +272,7 @@ TOOL_PARAMS: dict[str, dict[str, str]] = {
     "changes_feed": {"since": f"Only changes detected on or after this date ({_DATE})."},
 }
 for _t in ("trial_changes_since", "fda_changes_since", "grant_changes_since", "paper_changes_since", "ema_changes_since",
-           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "health_canada_submission_changes_since", "rems_changes_since", "recall_changes_since", "fda_device_pma_changes_since", "cash_runway_changes_since", "licensing_deal_changes_since", "fda_decision_changes_since", "readout_changes_since"):
+           "adcom_changes_since", "crl_changes_since", "orange_book_changes_since", "health_canada_changes_since", "purple_book_changes_since", "orphan_changes_since", "ema_indication_changes_since", "health_canada_submission_changes_since", "rems_changes_since", "recall_changes_since", "fda_device_pma_changes_since", "has_smr_asmr_changes_since", "cash_runway_changes_since", "licensing_deal_changes_since", "fda_decision_changes_since", "readout_changes_since"):
     TOOL_PARAMS.setdefault(_t, {})["since"] = f"Only changes detected on or after this date ({_DATE})."
 
 TOOL_PARAMS["snapshot_readouts"] = {k: v for k, v in TOOL_PARAMS["readout_calendar"].items() if k not in ("since", "until")}

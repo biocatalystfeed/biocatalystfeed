@@ -32,7 +32,7 @@ def test_stdio_mcp_lists_74_tools_including_pma():
     from trialwatch import mcp_server as m
     tools = {t.name: t for t in asyncio.run(m.mcp.list_tools())}
     assert {"fda_device_pma", "snapshot_fda_device_pma", "fda_device_pma_changes_since"} <= set(tools)
-    assert len(tools) == 74
+    assert len(tools) == 77
     hosted = "\n".join([
         (ROOT / "worker" / "src" / "index.js").read_text(),
         (ROOT / "worker" / "src" / "wave1.js").read_text(),

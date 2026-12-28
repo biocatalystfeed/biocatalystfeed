@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- New source: **French HAS drug evaluations (SMR / ASMR)** from the HAS "Évaluation des médicaments" CSV files on data.gouv.fr (`bcf has search|watch|changes` / `haswatch`; aliases `bcf haswatch`, `bcf has-smr`, `bcf france-has`). One record per HAS Transparency Commission dossier: ASMR added-value rating (I-V, best rating, added-value flag), SMR ratings (incl. Insuffisant), request type, products and CIS codes, opinion date, evaluation timeline (T0, suspensions, CEPS transmission) and the link to the full opinion. Filters: product / INN, dossier, ASMR level, `--added-value`, SMR, `--insufficient`, request type, dates. French-language Windows-1252 files are decoded and `$`-quoted fields cleaned. Source and data update date on every record (CRPA reuse). Source scout 2026-12-29.
+- 3 new MCP tools: `has_smr_asmr`, `snapshot_has_smr_asmr`, `has_smr_asmr_changes_since` (77 stdio tools).
+
 ## 0.4.13 — 2026-12-23
 - New source: **FDA device Premarket Approvals (PMAs)** from openFDA (`api.fda.gov/device/pma.json`) (`bcf pma search|watch|changes` / `pmawatch`; aliases `bcf pmawatch`, `bcf device-pma`, `bcf fda-pma`). Covers Class III medical devices and companion diagnostics (CDx): original PMAs and Panel-Track supplements (major new indications) by default, with opt-in `--originals-only` or `--all-supplements`, plus applicant, trade/generic name, advisory committee, expedited-review flag, decision code, approval-order statement and official CDRH PMA link. Applicant street addresses are not copied. Source scout 2026-12-21.
 - 3 new MCP tools: `fda_device_pma`, `snapshot_fda_device_pma`, `fda_device_pma_changes_since` (74 stdio tools).
