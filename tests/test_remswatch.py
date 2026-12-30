@@ -146,16 +146,18 @@ def test_abuse_redirect_is_not_followed_and_discovery_uses_official_links(monkey
     assert "evil.example" not in found.get("all", "")
     assert found["products"].endswith("event=csvRemsProduct.page")
 
-    # Primary URL 404s; discovery page lists the same official event; fallback download succeeds.
+    # Primary URL 404s; discovery lists a different official CSV URL; fallback uses that URL once.
+    alt = "https://www.accessdata.fda.gov/scripts/cder/rems/index.cfm?event=CSVAllRems.page"
+    html_alt = html.replace("index.cfm?event=csvAllRems.page", "index.cfm?event=CSVAllRems.page")
     hits = []
     bodies = {
-        c.BASE + "csvAllRems.page": ALL.encode(),
-        c.DATA_PAGE: html.encode(),
+        alt: ALL.encode(),
+        c.DATA_PAGE: html_alt.encode(),
     }
 
     def fake_get(url):
         hits.append(url)
-        if url.endswith("csvAllRems.page") and c.DATA_PAGE not in hits:
+        if url == c.BASE + "csvAllRems.page":
             raise __import__("urllib").error.HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
         if url not in bodies:
             raise __import__("urllib").error.HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
@@ -163,10 +165,48 @@ def test_abuse_redirect_is_not_followed_and_discovery_uses_official_links(monkey
 
     client = c.RemsClient(cache_dir=str(tmp_path / "disc"))
     monkeypatch.setattr(client, "_get", fake_get)
-    # _download retries inside _get; here _get is stubbed, so the first primary failure goes to discovery.
     data = client._download("all")
     assert data == ALL.encode()
-    assert c.DATA_PAGE in hits
+    assert hits == [c.BASE + "csvAllRems.page", c.DATA_PAGE, alt]
+    assert hits.count(c.BASE + "csvAllRems.page") == 1
+
+
+def test_abuse_detection_fails_fast_and_stops_further_requests(monkeypatch, tmp_path):
+    hits = []
+    apology = "https://www.accessdata.fda.gov/apology_objects/abuse-detection-apology.html"
+
+    def refuse(req, timeout=None):
+        url = req.full_url if hasattr(req, "full_url") else req.get_full_url()
+        hits.append(url)
+        raise __import__("urllib").error.HTTPError(
+            url, 302, f"redirected to FDA abuse-detection page ({apology})", hdrs=None, fp=None)
+
+    c.RemsClient.MIN_INTERVAL = 0
+    monkeypatch.setattr(c.time, "sleep", lambda s: None)
+    cache = tmp_path / "abuse"
+    cache.mkdir()
+    stale = cache / "fda_rems_all.csv"
+    stale.write_bytes(ALL.encode())
+    import os, time
+    os.utime(stale, (time.time() - 100000, time.time() - 100000))
+
+    client = c.RemsClient(cache_dir=str(cache), max_age_hours=0)
+    monkeypatch.setattr(client._opener, "open", refuse)
+    try:
+        client.fetch("all")
+        raise AssertionError("expected RemsFetchError")
+    except c.RemsFetchError as e:
+        msg = str(e)
+        assert "all" in msg and "REMS.csv" in msg and "csvAllRems.page" in msg
+        assert "abuse-detection" in msg
+    assert hits == [c.BASE + "csvAllRems.page"]
+    try:
+        client.fetch("products")
+        raise AssertionError("expected RemsFetchError")
+    except c.RemsFetchError as e:
+        assert "products" in str(e) and "csvRemsProduct.page" in str(e)
+    assert hits == [c.BASE + "csvAllRems.page"]  # remembered refusal: no further requests
+    assert stale.read_bytes() == ALL.encode()
 
 
 def test_bad_download_does_not_overwrite_good_cache(tmp_path):

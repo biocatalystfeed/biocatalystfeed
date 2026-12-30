@@ -65,6 +65,19 @@ def _apology_url(url: str) -> bool:
     return "apology_objects" in u or "abuse-detection" in u or "excessive-requests" in u
 
 
+def _abuse_refusal(err: Exception) -> bool:
+    """True when FDA redirected the request to its abuse-detection / apology page."""
+    if not isinstance(err, urllib.error.HTTPError): return False
+    loc = ""
+    try: loc = str(err.headers.get("Location") or "") if err.headers else ""
+    except Exception: loc = ""
+    return _apology_url(f"{err.reason} {loc} {getattr(err, 'url', '')}")
+
+
+def _same_url(a: str, b: str) -> bool:
+    return (a or "").rstrip("/") == (b or "").rstrip("/")
+
+
 def _official_csv_url(url: str) -> bool:
     p = urllib.parse.urlparse(url)
     if p.scheme != "https" or p.netloc.lower() != "www.accessdata.fda.gov": return False
@@ -102,6 +115,7 @@ class RemsClient:
         self._t = None
         self._last = 0.0
         self._discovered: dict[str, str] | None = None
+        self._refused: Exception | None = None
         self._opener = urllib.request.build_opener(_NoApologyRedirect)
 
     def _throttle(self) -> None:
@@ -110,6 +124,8 @@ class RemsClient:
         self._last = time.monotonic()
 
     def _get(self, url: str) -> bytes:
+        if self._refused is not None:
+            raise self._refused
         last: Exception | None = None
         for attempt in range(self.RETRIES):
             self._throttle()
@@ -119,8 +135,10 @@ class RemsClient:
                     return r.read()
             except urllib.error.HTTPError as e:
                 last = e
-                retryable = e.code in (404, 429, 500, 502, 503, 504) or (
-                    e.code in (301, 302, 303, 307, 308) and _apology_url(str(e.reason) + " " + str(e.headers.get("Location") or "")))
+                if _abuse_refusal(e):
+                    self._refused = e
+                    raise
+                retryable = e.code in (404, 429, 500, 502, 503, 504)
                 if attempt + 1 >= self.RETRIES or not retryable:
                     raise
                 time.sleep(2 * (attempt + 1))
@@ -137,21 +155,30 @@ class RemsClient:
         return RemsFetchError(f"FDA REMS {name} ({FILE_LABEL.get(name, name)}) failed at {url}: {detail}")
 
     def _discover(self) -> dict[str, str]:
+        if self._refused is not None: return {}
         if self._discovered is not None: return self._discovered
         try:
             html = self._get(DATA_PAGE).decode("utf-8", "replace")
             self._discovered = discover_csv_urls(html)
-        except Exception:
+        except Exception as e:
+            if _abuse_refusal(e) or self._refused is not None:
+                self._refused = self._refused or e
             self._discovered = {}
         return self._discovered
 
     def _download(self, name: str) -> bytes:
         primary = BASE + FILES[name] + ".page"
+        if self._refused is not None:
+            raise self._fail(name, primary, self._refused)
         try:
             return self._get(primary)
         except Exception as first:
+            if _abuse_refusal(first) or self._refused is not None:
+                raise self._fail(name, primary, first) from first
             alt = self._discover().get(name)
-            if alt:
+            if self._refused is not None:
+                raise self._fail(name, primary, self._refused) from first
+            if alt and not _same_url(alt, primary):
                 try:
                     return self._get(alt)
                 except Exception as second:
