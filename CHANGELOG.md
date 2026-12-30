@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.4.14 — 2026-12-30
 - New source: **French HAS drug evaluations (SMR / ASMR)** from the HAS "Évaluation des médicaments" CSV files on data.gouv.fr (`bcf has search|watch|changes` / `haswatch`; aliases `bcf haswatch`, `bcf has-smr`, `bcf france-has`). One record per HAS Transparency Commission dossier: ASMR added-value rating (I-V, best rating, added-value flag), SMR ratings (incl. Insuffisant), request type, products and CIS codes, opinion date, evaluation timeline (T0, suspensions, CEPS transmission) and the link to the full opinion. Filters: product / INN, dossier, ASMR level, `--added-value`, SMR, `--insufficient`, request type, dates. French-language Windows-1252 files are decoded and `$`-quoted fields cleaned. Source and data update date on every record (CRPA reuse). Source scout 2026-12-29.
-- 3 new MCP tools: `has_smr_asmr`, `snapshot_has_smr_asmr`, `has_smr_asmr_changes_since` (77 stdio tools).
+- 3 HAS MCP tools: `has_smr_asmr`, `snapshot_has_smr_asmr`, `has_smr_asmr_changes_since`.
+- New read-only openFDA tools (stdio / CLI only; not on the hosted endpoint): **`fda_faers_counts`** (`bcf faers --drug …`) returns aggregate FAERS totals, serious-report counts and top MedDRA reactions, with an explicit caveat that FAERS reports are voluntary/spontaneous and do not establish incidence or causality; individual patient records are not returned. **`fda_drug_label`** (`bcf drug-label --drug …`) returns selected SPL sections and a DailyMed link. `bcf fda labels` remains the label-version list.
+- FDA REMS downloads: throttle requests, retry transient 404 / 5xx / abuse-detection redirects a small bounded number of times, name the public URL and file in errors, and fall back to official CSV links discovered on FDA's REMS data page. Existing header validation is unchanged; a bad download does not replace a good cache file.
+- MCP descriptions for overlapping watch tools (`snapshot_watch`, `fda_changes_since`, `fda_decision_changes_since`, `snapshot_fda_decisions`) now say what each covers and when to use the other.
+- Package, MCP Registry `server.json`, and hosted Worker version strings are `0.4.14`. Hosted endpoint remains 30 read-only tools; `cash_runway`, FDA device PMAs, HAS, FAERS counts and SPL label sections stay off the hosted endpoint.
+- Competitor matrix refreshed (2026-12-30 ET). 79 stdio tools.
 
 ## 0.4.13 — 2026-12-23
 - New source: **FDA device Premarket Approvals (PMAs)** from openFDA (`api.fda.gov/device/pma.json`) (`bcf pma search|watch|changes` / `pmawatch`; aliases `bcf pmawatch`, `bcf device-pma`, `bcf fda-pma`). Covers Class III medical devices and companion diagnostics (CDx): original PMAs and Panel-Track supplements (major new indications) by default, with opt-in `--originals-only` or `--all-supplements`, plus applicant, trade/generic name, advisory committee, expedited-review flag, decision code, approval-order statement and official CDRH PMA link. Applicant street addresses are not copied. Source scout 2026-12-21.

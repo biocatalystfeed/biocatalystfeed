@@ -12,13 +12,21 @@ active/inactive flag in the historical file "is not accurate", so the state show
 (`released`), then FDA's inactive flag (`inactive`), otherwise `active`. A REMS release means FDA removed the program.
 """
 from __future__ import annotations
-import csv, io, os, re, time, urllib.error, urllib.request
+import csv, io, os, re, time, urllib.error, urllib.parse, urllib.request
 from datetime import date, timedelta
 from biowatch import filters
 from biowatch.store import ItemStore
 
 BASE = "https://www.accessdata.fda.gov/scripts/cder/rems/index.cfm?event="
+DATA_PAGE = BASE + "RemsData.page"
 FILES = {"all": "csvAllRems", "released": "csvReleasedReportRems", "products": "csvRemsProduct", "versions": "csvModification"}
+FILE_LABEL = {"all": "REMS.csv", "released": "RemsReleasedReport.csv", "products": "REMS_Products.csv",
+              "versions": "REMS_Versions.csv"}
+# Labels FDA uses on RemsData.page; used only to discover equivalent official CSV links if a hardcoded URL fails.
+PAGE_LABELS = {"all": ("rems.csv", "download rems data"),
+               "released": ("released rems", "remsreleasedreport"),
+               "products": ("rems_products.csv", "download rems products"),
+               "versions": ("rems_versions.csv", "download rems versions")}
 PAGE = "https://www.accessdata.fda.gov/scripts/cder/rems/index.cfm?event=IndvRemsDetails.page&REMS={i}"
 SOURCE = ("U.S. FDA, CDER, REMS@FDA (accessdata.fda.gov/scripts/cder/rems); U.S. government work, public domain")
 UA = "BioCatalystFeed (https://github.com/biocatalystfeed/biocatalystfeed; contact@biocat.ai)"
@@ -37,29 +45,125 @@ TRACKED = ("state", "released_date", "latest_version_date", "version_count", "el
            "withdrawn_products", "name")
 
 
+class RemsFetchError(RuntimeError):
+    """A REMS download failed. The message names the file and the public URL."""
+
+
+class _NoApologyRedirect(urllib.request.HTTPRedirectHandler):
+    """Follow ordinary FDA redirects, but do not treat an Akamai abuse-detection apology as the CSV."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        dest = urllib.parse.urljoin(req.full_url, newurl or "")
+        if _apology_url(dest):
+            raise urllib.error.HTTPError(req.full_url, code, f"redirected to FDA abuse-detection page ({dest})",
+                                         headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, dest)
+
+
+def _apology_url(url: str) -> bool:
+    u = (url or "").lower()
+    return "apology_objects" in u or "abuse-detection" in u or "excessive-requests" in u
+
+
+def _official_csv_url(url: str) -> bool:
+    p = urllib.parse.urlparse(url)
+    if p.scheme != "https" or p.netloc.lower() != "www.accessdata.fda.gov": return False
+    if "/scripts/cder/rems/" not in p.path.lower(): return False
+    q = urllib.parse.parse_qs(p.query)
+    event = (q.get("event") or [""])[0]
+    return event.lower().startswith("csv") and event.lower().endswith(".page")
+
+
+def discover_csv_urls(html: str, base: str = DATA_PAGE) -> dict[str, str]:
+    """Parse official REMS CSV links from FDA's RemsData.page HTML. Unknown or off-site links are ignored."""
+    found: dict[str, str] = {}
+    for m in re.finditer(r'<a\s[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', html or "", re.I | re.S):
+        href, text = m.group(1).strip(), re.sub(r"<[^>]+>", " ", m.group(2))
+        url = urllib.parse.urljoin(base, href)
+        if not _official_csv_url(url): continue
+        blob = (href + " " + text).lower()
+        event = (urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("event") or [""])[0]
+        for name, event_name in FILES.items():
+            if name in found: continue
+            if event.lower() == (event_name + ".page").lower() or any(lbl in blob for lbl in PAGE_LABELS[name]):
+                found[name] = url
+    return found
+
+
 class RemsClient:
     """Downloads the four CSV files (cached 24 h); `tables()` returns {name: [row dicts]}."""
+
+    RETRIES = 3          # attempts per URL, including the first
+    MIN_INTERVAL = 1.0   # seconds between live requests
 
     def __init__(self, cache_dir: str | None = None, max_age_hours: float = 24, timeout: int = 120):
         self.dir = cache_dir or os.path.expanduser("~/.cache/biocatalystfeed")
         self.max_age, self.timeout = max_age_hours * 3600, timeout
         self._t = None
+        self._last = 0.0
+        self._discovered: dict[str, str] | None = None
+        self._opener = urllib.request.build_opener(_NoApologyRedirect)
+
+    def _throttle(self) -> None:
+        wait = self.MIN_INTERVAL - (time.monotonic() - self._last)
+        if wait > 0: time.sleep(wait)
+        self._last = time.monotonic()
 
     def _get(self, url: str) -> bytes:
-        for attempt in (0, 1):
+        last: Exception | None = None
+        for attempt in range(self.RETRIES):
+            self._throttle()
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=self.timeout) as r:
+                req = urllib.request.Request(url, headers={"User-Agent": UA})
+                with self._opener.open(req, timeout=self.timeout) as r:
                     return r.read()
             except urllib.error.HTTPError as e:
-                if attempt or e.code not in (429, 500, 502, 503, 504): raise
-                time.sleep(2)
+                last = e
+                retryable = e.code in (404, 429, 500, 502, 503, 504) or (
+                    e.code in (301, 302, 303, 307, 308) and _apology_url(str(e.reason) + " " + str(e.headers.get("Location") or "")))
+                if attempt + 1 >= self.RETRIES or not retryable:
+                    raise
+                time.sleep(2 * (attempt + 1))
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                last = e
+                if attempt + 1 >= self.RETRIES: raise
+                time.sleep(2 * (attempt + 1))
+        raise last or RemsFetchError(f"FDA REMS download failed for {url}")
+
+    def _fail(self, name: str, url: str, err: Exception) -> RemsFetchError:
+        detail = f"{type(err).__name__}: {err}"
+        if isinstance(err, urllib.error.HTTPError):
+            detail = f"HTTPError: HTTP Error {err.code}: {err.reason}"
+        return RemsFetchError(f"FDA REMS {name} ({FILE_LABEL.get(name, name)}) failed at {url}: {detail}")
+
+    def _discover(self) -> dict[str, str]:
+        if self._discovered is not None: return self._discovered
+        try:
+            html = self._get(DATA_PAGE).decode("utf-8", "replace")
+            self._discovered = discover_csv_urls(html)
+        except Exception:
+            self._discovered = {}
+        return self._discovered
+
+    def _download(self, name: str) -> bytes:
+        primary = BASE + FILES[name] + ".page"
+        try:
+            return self._get(primary)
+        except Exception as first:
+            alt = self._discover().get(name)
+            if alt:
+                try:
+                    return self._get(alt)
+                except Exception as second:
+                    raise self._fail(name, alt, second) from second
+            raise self._fail(name, primary, first) from first
 
     def fetch(self, name: str) -> bytes:
         path = os.path.join(self.dir, f"fda_rems_{name}.csv")
         if os.path.exists(path) and time.time() - os.path.getmtime(path) < self.max_age:
             with open(path, "rb") as f: return f.read()
-        data = self._get(BASE + FILES[name] + ".page")
-        parse_csv(data, name)  # validates the header before caching
+        data = self._download(name)
+        parse_csv(data, name)  # validates the header before caching; bad downloads never replace a good cache file
         os.makedirs(self.dir, exist_ok=True)
         with open(path + ".tmp", "wb") as f: f.write(data)
         os.replace(path + ".tmp", path)

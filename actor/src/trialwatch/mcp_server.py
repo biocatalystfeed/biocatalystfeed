@@ -1,4 +1,4 @@
-"""BioCatalystFeed MCP server (stdio): trials, FDA, grants, papers, SEC, EMA, FDA AdCom, FDA CRL, FDA Orange Book, Health Canada NOC and submissions under review, FDA REMS, FDA drug recalls, SEC cash runway estimates, SEC 8-K licensing deal terms, FDA Purple Book, FDA decision calendar, trial readout calendar and Trials at Risk tools. Works with mcp SDK 1.x (FastMCP) and 2.x (MCPServer)."""
+"""BioCatalystFeed MCP server (stdio): trials, FDA, grants, papers, SEC, EMA, FDA AdCom, FDA CRL, FDA Orange Book, Health Canada NOC and submissions under review, FDA REMS, FDA drug recalls, FDA FAERS aggregate counts, FDA SPL label sections, SEC cash runway estimates, SEC 8-K licensing deal terms, FDA Purple Book, FDA decision calendar, trial readout calendar and Trials at Risk tools. Works with mcp SDK 1.x (FastMCP) and 2.x (MCPServer)."""
 from __future__ import annotations
 import os
 try:
@@ -12,10 +12,10 @@ from .report import sponsor_pipeline as _pipeline
 from .store import Store
 
 INSTRUCTIONS = (
-    "BioCatalystFeed: read-only public biotech data (ClinicalTrials.gov, openFDA, FDA Orange Book, Purple Book and orphan designations, Federal Register "
+    "BioCatalystFeed: read-only public biotech data (ClinicalTrials.gov, openFDA (approvals, labels, FAERS aggregate counts, CRLs, recalls, device PMAs), FDA Orange Book, Purple Book and orphan designations, Federal Register "
     "AdComs, EMA (incl. extensions of indication), Health Canada (approvals and submissions under review), NIH RePORTER, PubMed/Europe PMC/preprints, SEC EDGAR, Open Targets, RxNorm, NCI Thesaurus). Not investment, legal or medical advice; "
     "always cite the record's source_url. How to choose a tool: "
-    "(1) one-off lookups use search_* / get_trial / get_paper / get_grant / fda_* / ema_medicines / ema_indication_extensions / orange_book_* / health_canada_notices / health_canada_submissions / rems_programs / fda_drug_recalls / cash_runway / licensing_deal_terms / purple_book_* / orphan_* / sec_pdufa_mentions / drug_program_lookup / programs_by_target "
+    "(1) one-off lookups use search_* / get_trial / get_paper / get_grant / fda_* / ema_medicines / ema_indication_extensions / orange_book_* / health_canada_notices / health_canada_submissions / rems_programs / fda_drug_recalls / fda_faers_counts / fda_drug_label / cash_runway / licensing_deal_terms / purple_book_* / orphan_* / sec_pdufa_mentions / drug_program_lookup / programs_by_target "
     "(network, change nothing); "
     "(2) 'what is coming up' uses fda_decisions (PDUFA dates, AdComs, approvals, CRLs) and readout_calendar (trial "
     "primary completions); trials_at_risk flags stopped, overdue and slipping trials; company_profile merges everything "
@@ -87,7 +87,7 @@ def get_trial(nct_id: str) -> dict:
 @_tool("snapshot")
 def snapshot_watch(name: str, sponsor: str | None = None, condition: str | None = None,
                    intervention: str | None = None, phases: list[str] | None = None) -> dict:
-    """Trials only (ClinicalTrials.gov): snapshot a saved trial query ('watch') into the local DB and return what changed since its previous snapshot. For other sources use the matching snapshot_* tool (snapshot_readouts, snapshot_fda_decisions, snapshot_papers ...). Writes a run to the local DB (BIOCATALYSTFEED_DB); the first call for a name is a baseline with no changes. Use search_trials for one-off lookups and trial_changes_since to read stored changes later. sponsor is alias-resolved like search_trials."""
+    """Trials only (ClinicalTrials.gov trial records: status, phase, enrollment, dates). Snapshot a saved trial query ('watch') into the local DB and return what changed since its previous snapshot. Not the readout calendar (use snapshot_readouts for primary-completion / readout watches) and not FDA decisions (use snapshot_fda_decisions). For other sources use the matching snapshot_* tool (snapshot_papers, snapshot_rems ...). Writes a run to the local DB (BIOCATALYSTFEED_DB); the first call for a name is a baseline with no changes. Use search_trials for one-off lookups and trial_changes_since to read stored changes later. sponsor is alias-resolved like search_trials."""
     info = run_watch(_client, Store(_db), name, sponsor=sponsor, condition=condition, intervention=intervention, phases=phases)
     info.pop("trials")
     return info
@@ -136,7 +136,7 @@ def company_profile(company: str, recent_days: int = 365, include_collaborations
 
 @_tool("local")
 def fda_changes_since(since: str, watch: str | None = None) -> list[dict]:
-    """Drugs@FDA submission and label changes only (new submissions, approvals, label revisions) since an ISO date, from `bcf fda watch` (fdawatch) CLI watches. Not the FDA decision calendar: for PDUFA / AdCom / CRL / approval event changes recorded by snapshot_fda_decisions use fda_decision_changes_since. Reads the local snapshot DB only (no network call); changes exist only after the fdawatch CLI watch has run at least twice for a watch. Returns a list of change records {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no changes were stored since that date. Create or refresh the watch with the fdawatch CLI (`bcf fda watch`)."""
+    """Drugs@FDA submission and SPL label-revision changes only (new submissions, approvals, label version bumps) since an ISO date, from `bcf fda watch` (fdawatch) CLI watches. Not FAERS counts, not SPL section text, and not the FDA decision calendar: for PDUFA / AdCom / CRL / approval event changes recorded by snapshot_fda_decisions use fda_decision_changes_since. Reads the local snapshot DB only (no network call); changes exist only after the fdawatch CLI watch has run at least twice for a watch. Returns a list of change records {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no changes were stored since that date. Create or refresh the watch with the fdawatch CLI (`bcf fda watch`)."""
     from fdawatch.store import FDAStore
     return FDAStore(_db).changes(watch=watch, since=since)
 
@@ -815,6 +815,34 @@ def has_smr_asmr_changes_since(since: str, watch: str | None = None) -> list[dic
 
 
 @_tool("read")
+def fda_faers_counts(drug: str, since: str | None = None, until: str | None = None, recent_days: int | None = None,
+                     top: int = 10) -> dict:
+    """Aggregate openFDA FAERS counts for one drug (brand or substance name): total reports, serious reports, and the
+    top MedDRA reaction terms. Does not return individual patient reports, narratives or reporter details. FAERS
+    reports are voluntary / spontaneous: counts are not incidence rates and do not establish causality. Use
+    fda_drug_label for SPL label sections, fda_drug_recalls for enforcement recalls, and fda_approvals for Drugs@FDA
+    submissions. Not medical advice."""
+    from faerswatch.core import summary
+    return summary(_fda, drug, since=since, until=until,
+                   recent_days=None if recent_days is None else _clamp(recent_days, 16000, 0),
+                   top=_clamp(top, 25))
+
+
+@_tool("read")
+def fda_drug_label(drug: str | None = None, application: str | None = None, set_id: str | None = None,
+                   max_results: int = 3) -> list[dict]:
+    """Selected FDA SPL drug-label sections from openFDA (boxed warning, indications, contraindications, warnings,
+    adverse reactions, interactions, dosage, specific populations) plus a DailyMed link. `bcf fda labels` /
+    company_profile only list recent label version metadata; this tool returns section excerpts. Need drug,
+    application or set_id. Use fda_faers_counts for FAERS aggregate report counts. Label text is informational;
+    not medical advice."""
+    from labelwatch.core import search
+    if not (drug or application or set_id):
+        raise ValueError("need drug, application or set_id")
+    return search(_fda, drug=drug, application=application, set_id=set_id, max_records=_clamp(max_results, 10))
+
+
+@_tool("read")
 def cash_runway(company: list[str], max_quarters: int = 4) -> list[dict]:
     """Company cash runway ESTIMATE from SEC EDGAR XBRL financial data, one record per company (ticker, CIK or name):
     cash and cash equivalents and short-term investments at the latest reported balance-sheet date, the last up-to-4
@@ -954,12 +982,12 @@ def fda_decisions(drug: str | None = None, company: str | None = None, condition
 @_tool("snapshot")
 def snapshot_fda_decisions(name: str, drug: str | None = None, company: str | None = None, condition: str | None = None,
                            kinds: list[str] | None = None, upcoming_days: int | None = None, max_docs: int = 20) -> dict:
-    """Snapshot FDA decision events (same filters as fda_decisions) into the local DB and return what changed since
-    the previous snapshot of this watch name: new_decision_event (a new PDUFA date disclosed, AdCom scheduled, approval
-    or CRL published), date_change (e.g. a PDUFA date moved by a later 8-K, an AdCom rescheduled), status_change
-    (pending -> date_passed, scheduled -> postponed/cancelled, CRL complete_response -> approved_since) and
-    confidence_change. The first run is a baseline with no changes. Run it on a schedule (cron) for notifications;
-    read results later with fda_decision_changes_since or changes_feed(tool='fda-decisions')."""
+    """FDA decision calendar watch only (PDUFA dates from 8-Ks, AdCom meetings, Drugs@FDA approvals, CRLs). Snapshot
+    the same filters as fda_decisions into the local DB and return what changed since the previous snapshot of this
+    watch name: new_decision_event, date_change, status_change and confidence_change. Not Drugs@FDA submission/label
+    diffs (those are `bcf fda watch` + fda_changes_since) and not trial-record diffs (snapshot_watch). The first run is
+    a baseline with no changes. Run it on a schedule (cron) for notifications; read results later with
+    fda_decision_changes_since or changes_feed(tool='fda-decisions')."""
     from decisionwatch.core import run_watch, store
     return run_watch(*_dec_clients(), store(_db), name, kinds=kinds, drug=drug, company=company, condition=condition,
                      upcoming_days=None if upcoming_days is None else _clamp(upcoming_days, 730, 0), max_docs=_clamp(max_docs, 40))
@@ -967,9 +995,10 @@ def snapshot_fda_decisions(name: str, drug: str | None = None, company: str | No
 
 @_tool("local")
 def fda_decision_changes_since(since: str, watch: str | None = None) -> list[dict]:
-    """Detected FDA decision changes (new_decision_event, date_change, status_change, confidence_change) since an ISO
-    date. Reads the local snapshot DB only (no network call); changes exist only after snapshot_fda_decisions has run
-    at least twice for a watch. Returns a list of change records {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no changes were stored since that date. Create or refresh the watch with snapshot_fda_decisions."""
+    """Detected FDA decision-calendar changes only (new_decision_event, date_change, status_change, confidence_change)
+    since an ISO date. Not Drugs@FDA submission/label changes (use fda_changes_since) and not trial changes (use
+    trial_changes_since). Reads the local snapshot DB only (no network call); changes exist only after
+    snapshot_fda_decisions has run at least twice for a watch. Returns a list of change records {watch, key, kind, field, old, new, title, url, detected_at, run_id}, oldest first; an empty list means no changes were stored since that date. Create or refresh the watch with snapshot_fda_decisions."""
     from decisionwatch.core import store
     return store(_db).changes(watch=watch, since=since)
 
@@ -1076,7 +1105,7 @@ def list_watches(tool: str | None = None) -> list[dict]:
     number of runs, first/last run time, records in the last run, changes stored, the saved query, and which snapshot_* and
     *_changes_since tool to use for it. Call this before creating a watch (to reuse an existing name) or before reading
     changes (to find watch names). Reads the local DB only (no network call); an empty list means nothing has been watched yet.
-    tool: optional filter, one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, recalls, runway, deals, fda-decisions, readouts."""
+    tool: optional filter, one of trials, fda, grants, papers, sec, ema, adcom, crl, orange-book, health-canada, purple-book, orphan, ema-indications, health-canada-review, rems, recalls, pma, has, runway, deals, fda-decisions, readouts. FAERS counts and SPL label sections are one-off lookups (fda_faers_counts, fda_drug_label) and have no watches."""
     from biowatch.watches import list_watches as _lw, TOOLS
     if tool is not None and tool not in {v[0] for v in TOOLS.values()}:
         raise ValueError("tool must be one of " + ", ".join(v[0] for v in TOOLS.values()))

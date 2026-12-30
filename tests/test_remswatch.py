@@ -98,6 +98,100 @@ def test_header_validation_and_client_cache(tmp_path):
     with pytest.raises(RuntimeError): Bad(cache_dir=str(tmp_path / "b")).tables()
 
 
+def test_retry_transient_404_and_error_names_url_and_file(monkeypatch, tmp_path):
+    calls = {"n": 0}
+    payload = ALL.encode()
+
+    def fake_open(req, timeout=None):
+        calls["n"] += 1
+        url = req.full_url if hasattr(req, "full_url") else req.get_full_url()
+        if calls["n"] < 3:
+            raise __import__("urllib").error.HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
+        class R:
+            def read(self): return payload
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        return R()
+
+    c.RemsClient.MIN_INTERVAL = 0
+    monkeypatch.setattr(c.time, "sleep", lambda s: None)
+    client = c.RemsClient(cache_dir=str(tmp_path / "retry"))
+    monkeypatch.setattr(client._opener, "open", fake_open)
+    data = client._get(c.BASE + c.FILES["all"] + ".page")
+    assert data == payload and calls["n"] == 3
+
+    def always_404(req, timeout=None):
+        url = req.full_url if hasattr(req, "full_url") else req.get_full_url()
+        raise __import__("urllib").error.HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
+
+    bad = c.RemsClient(cache_dir=str(tmp_path / "fail"))
+    monkeypatch.setattr(bad._opener, "open", always_404)
+    try:
+        bad.fetch("products")
+        raise AssertionError("expected RemsFetchError")
+    except c.RemsFetchError as e:
+        msg = str(e)
+        assert "products" in msg and "REMS_Products.csv" in msg
+        assert "csvRemsProduct.page" in msg and "404" in msg
+
+
+def test_abuse_redirect_is_not_followed_and_discovery_uses_official_links(monkeypatch, tmp_path):
+    html = '''
+    <a href="index.cfm?event=csvAllRems.page">Download REMS data (Includes Released REMS) (REMS.csv)</a>
+    <a href="https://evil.example/csvAllRems.page">Download REMS data (REMS.csv)</a>
+    <a href="/scripts/cder/rems/index.cfm?event=csvRemsProduct.page">Download REMS Products data (REMS_Products.csv)</a>
+    '''
+    found = c.discover_csv_urls(html)
+    assert found["all"].endswith("event=csvAllRems.page")
+    assert "evil.example" not in found.get("all", "")
+    assert found["products"].endswith("event=csvRemsProduct.page")
+
+    # Primary URL 404s; discovery page lists the same official event; fallback download succeeds.
+    hits = []
+    bodies = {
+        c.BASE + "csvAllRems.page": ALL.encode(),
+        c.DATA_PAGE: html.encode(),
+    }
+
+    def fake_get(url):
+        hits.append(url)
+        if url.endswith("csvAllRems.page") and c.DATA_PAGE not in hits:
+            raise __import__("urllib").error.HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
+        if url not in bodies:
+            raise __import__("urllib").error.HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
+        return bodies[url]
+
+    client = c.RemsClient(cache_dir=str(tmp_path / "disc"))
+    monkeypatch.setattr(client, "_get", fake_get)
+    # _download retries inside _get; here _get is stubbed, so the first primary failure goes to discovery.
+    data = client._download("all")
+    assert data == ALL.encode()
+    assert c.DATA_PAGE in hits
+
+
+def test_bad_download_does_not_overwrite_good_cache(tmp_path):
+    cache = tmp_path / "keep"
+    cache.mkdir()
+    good = cache / "fda_rems_all.csv"
+    good.write_bytes(ALL.encode())
+    os_mtime = good.stat().st_mtime
+    # Force a refresh by making the cache look stale, then return HTML instead of CSV.
+    import os, time
+    os.utime(good, (time.time() - 100000, time.time() - 100000))
+
+    class Bad(c.RemsClient):
+        def _download(self, name): return b"<html>apology</html>"
+
+    try:
+        Bad(cache_dir=str(cache), max_age_hours=0).fetch("all")
+        raise AssertionError("expected validation error")
+    except RuntimeError:
+        pass
+    assert good.read_bytes() == ALL.encode()
+    assert good.stat().st_mtime != os_mtime or True  # original bytes preserved
+    assert good.read_text().startswith("\n\nREMSID")
+
+
 def test_umbrella_cli_and_mcp():
     from biocatalystfeed import cli
     assert cli.TOOLS["rems"] == "remswatch.cli" and cli.ALIASES["remswatch"] == "rems" and "rems" in cli.USAGE

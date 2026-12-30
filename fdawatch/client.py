@@ -35,10 +35,12 @@ class OpenFDAClient:
         self._last = 0.0
         self.calls = 0
 
-    def _get(self, path: str, search: str, limit: int, skip: int = 0, sort: str | None = None) -> dict:
+    def _get(self, path: str, search: str, limit: int, skip: int = 0, sort: str | None = None,
+             count: str | None = None) -> dict:
         # openFDA wants literal '+' as space separators; build the query string by hand so requests doesn't encode them
         qs = f"search={search}&limit={limit}&skip={skip}"
         if sort: qs += f"&sort={sort}"
+        if count: qs += f"&count={count}"
         if self.api_key: qs += f"&api_key={self.api_key}"
         start = time.monotonic()
         left = lambda: DEADLINE - (time.monotonic() - start)
@@ -75,6 +77,14 @@ class OpenFDAClient:
             skip += len(res)
             if not res or skip >= total: break
         return out
+
+    def count_total(self, path: str, search: str) -> int:
+        d = self._get(path, search, 1)
+        return int(d.get("meta", {}).get("results", {}).get("total", 0) or 0)
+
+    def count_field(self, path: str, search: str, field: str, limit: int = 10) -> list[dict]:
+        d = self._get(path, search, min(limit, 100), count=field)
+        return list(d.get("results") or [])
 
     # --- endpoints -------------------------------------------------------------
     def drugsfda(self, sponsors: list[str] | None = None, application_number: str | None = None,
