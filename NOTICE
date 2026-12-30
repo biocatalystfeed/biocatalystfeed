@@ -57,6 +57,11 @@ Data sources and attributions
   no sponsor field and warns that its active/inactive flag in the historical file is inaccurate.
 - U.S. FDA drug enforcement reports (drug recalls), via openFDA (https://open.fda.gov/apis/drug/enforcement/). Public
   domain / CC0 (https://open.fda.gov/license/). openFDA results are unvalidated; do not rely on them for medical decisions.
+- U.S. FDA Adverse Event Reporting System (FAERS), via openFDA drug/event (https://open.fda.gov/apis/drug/event/).
+  Public domain / CC0. This software returns aggregate counts only (totals, serious reports, top reactions), not
+  individual case reports. FAERS reports are voluntary/spontaneous and do not establish incidence or causality.
+- U.S. FDA Structured Product Labeling (SPL), via openFDA drug/label (https://open.fda.gov/apis/drug/label/). Public
+  domain / CC0 unless marked. Selected sections are excerpted with a DailyMed link; not medical advice.
 - Open Targets Platform GraphQL API (https://api.platform.opentargets.org/api/v4/graphql). Platform data marked CC0 1.0
   (https://platform-docs.opentargets.org/licence). Used for canonical drug and target program annotation. Open Targets
   drug identifiers may resemble ChEMBL accessions because that is the Platform key; this software does not call the
